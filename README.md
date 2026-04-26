@@ -1,0 +1,213 @@
+# home-m4-api
+
+**Mac M4 AI Hub** — Ollama 위에 얹은 인증·rate limit·표준 라우팅 레이어. 모든 홈서버 프로젝트(코인·주식 자동매매, n8n, 신규 프로젝트 등)가 공통으로 사용하는 AI API 서버.
+
+---
+
+## 빠른 그림
+
+```
+client (X-API-Key 헤더)
+   │ http://192.168.219.163:8000  ← 내부망 (PM2 서비스)
+   │ https://api.미라클펭귄.com    ← 외부 (Authelia + nginx)
+   ▼
+FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
+   ├─ Ollama :11434         (LLM 추론)
+   ├─ Redis :6379            (API key + rate limit + 캐시 + RDB persist)
+   └─ (Celery worker — 미도입, 5분+ 작업 생기면 추가)
+```
+
+## API 표면
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/` | 서비스 메타 |
+| GET | `/health` | liveness (인증 X) |
+| GET | `/health/deep` | Ollama/Redis 연결 검사 |
+| GET | `/v1/models` | 설치된 모델 목록 |
+| POST | `/v1/chat` | multi-turn chat |
+| POST | `/v1/generate` | 단발 generate |
+| POST | `/v1/embed` | 임베딩 |
+| POST | `/v1/analyze/trading-signal` | 시그널 평가(JSON 강제) |
+| POST | `/v1/analyze/news-sentiment` | 뉴스 감성 |
+| POST | `/admin/keys` | API key 발급 (X-Admin-Token) |
+| GET | `/admin/keys` | API key 목록 |
+| DELETE | `/admin/keys/{key}` | 비활성화 |
+| GET | `/admin/usage/{key}` | 오늘 호출 수 |
+
+---
+
+## M4 설치 절차 (1회 셋업)
+
+### 1) 사전 패키지
+
+```bash
+# Homebrew 패키지
+brew install python@3.12 redis pyenv
+
+# Redis 부팅 시 자동 시작 + RDB persistence (기본 활성)
+brew services start redis
+redis-cli ping   # → PONG
+```
+
+### 2) 저장소 clone
+
+```bash
+mkdir -p ~/services && cd ~/services
+
+# Gitea 토큰 + NAS 직접 IP (Authelia 우회)
+GITEA_TOKEN=<토큰>
+git clone "http://brownjeon:${GITEA_TOKEN}@192.168.219.154:3000/brownjeon/project_home-m4-api.git" home-m4-api
+cd home-m4-api
+```
+
+### 3) Python venv + 의존성
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -U pip
+pip install -r requirements.txt
+```
+
+### 4) `.env` 작성
+
+```bash
+cp .env.example .env
+# 핵심 — ADMIN_TOKEN 발급
+echo "ADMIN_TOKEN=$(openssl rand -hex 32)" >> .env
+nano .env   # 필요 시 모델/포트 조정
+chmod 600 .env
+```
+
+### 5) 수동 기동 검증
+
+```bash
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# 다른 터미널 또는 Linux DMZ 에서
+curl http://192.168.219.163:8000/health
+curl http://192.168.219.163:8000/v1/models
+curl http://192.168.219.163:8000/health/deep
+```
+
+### 6) launchd 등록 (부팅 시 자동 기동)
+
+```bash
+mkdir -p ~/services/home-m4-api/logs
+
+# plist 복사 후 <Username> 치환
+USERNAME=$(whoami)
+sed "s/<Username>/${USERNAME}/g" \
+  ~/services/home-m4-api/com.miraclepenguin.ai-api.plist \
+  > ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+
+launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+launchctl list | grep miraclepenguin
+
+# 로그 확인
+tail -f ~/services/home-m4-api/logs/stderr.log
+```
+
+---
+
+## 새 프로젝트에 API 키 발급하기
+
+관리자가 한 번만 실행:
+
+```bash
+# Linux DMZ 또는 M4에서
+ADMIN_TOKEN=<.env에서_복사>
+
+curl -sX POST http://192.168.219.163:8000/admin/keys \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"project": "tradinginvest"}'
+```
+
+응답:
+```json
+{
+  "key": "mk_aBcD...",
+  "project": "tradinginvest",
+  "rpm": 60,
+  "rpd": 10000,
+  "created_at": "2026-04-26T..."
+}
+```
+
+이 평문 `key` 값은 **이때만 노출**됩니다. 즉시 프로젝트의 `.env`에 저장:
+
+```env
+AI_API_BASE=http://192.168.219.163:8000
+AI_API_KEY=mk_aBcD...
+```
+
+---
+
+## 클라이언트 사용 예 (TypeScript / Next.js)
+
+`src/lib/ai-client.ts` (각 프로젝트에 복사):
+
+```typescript
+const BASE = process.env.AI_API_BASE!;
+const KEY  = process.env.AI_API_KEY!;
+
+async function call<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": KEY,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`AI API ${r.status}: ${await r.text()}`);
+  return r.json() as Promise<T>;
+}
+
+export const ai = {
+  chat: (messages: { role: "system" | "user" | "assistant"; content: string }[], model?: string) =>
+    call<{ message: { content: string }; eval_count: number }>("/v1/chat", { messages, model }),
+
+  analyzeSignal: (input: {
+    symbol: string; side: string; strategy: string;
+    price: string; indicators: string; context?: string; model?: string;
+  }) => call<{ decision: { decision: string; confidence: number; reasoning: string; warnings: string[] } }>(
+    "/v1/analyze/trading-signal", input,
+  ),
+
+  analyzeNews: (input: { title: string; body: string; source?: string; model?: string }) =>
+    call<{ result: { sentiment: string; score: number; key_points: string[] } }>(
+      "/v1/analyze/news-sentiment", input,
+    ),
+};
+```
+
+---
+
+## 운영 메모
+
+- **API key 영속**: Redis RDB(`/opt/homebrew/var/db/redis/dump.rdb`) — 기본 활성. M4 재부팅 시 키 보존
+- **Rate limit**: 분당 + 일별 (env로 default 설정, key 발급 시 override). 초과 시 429 + `Retry-After` 헤더
+- **호출 로깅**: `usage:<key>:<day>` 카운터(90일 보관). 별도 access log 필요하면 uvicorn `--access-log` 활용
+- **모델 선택**: 기본 `llama3` (8B, 빠름). 복잡한 추론은 요청 시 `model: "llama3.3"` 명시
+- **외부 노출**: nginx `api.미라클펭귄.com`은 Authelia + Authelia 통과 시에만 호출 가능. 내부 PM2 서비스는 `192.168.219.163:8000` 직접 사용 (Authelia 우회)
+
+## 트러블슈팅
+
+| 증상 | 원인 | 해결 |
+|---|---|---|
+| `503 ADMIN_TOKEN not configured` | `.env`의 `ADMIN_TOKEN` 누락 | `.env` 수정 + 서비스 재시작 (`launchctl unload && load`) |
+| `502 LLM returned non-JSON` | LLM이 JSON 외 텍스트 동반 출력 | 프롬프트 `temperature` 낮추기, system 프롬프트에 "JSON 외 텍스트 금지" 강조 |
+| `429 rate limit exceeded` | 분당/일별 한도 초과 | admin endpoint로 키의 `rpm/rpd` 조정 후 재발급 |
+| Ollama 연결 실패 | `OLLAMA_HOST=0.0.0.0:11434` 미설정 또는 ollama 미기동 | `brew services restart ollama` + `OLLAMA_HOST` 영속 설정 |
+
+---
+
+## 변경 이력
+
+| 날짜 | 변경 |
+|---|---|
+| 2026-04-26 | 초기 골격 — chat/embed/analyze/admin 라우트 + Redis 인증·rate limit |

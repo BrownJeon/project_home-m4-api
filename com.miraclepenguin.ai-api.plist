@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mac M4 launchd 서비스 정의.
+  배치: ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+  로드: launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+  중지: launchctl unload ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+
+  ※ <Username> 자리에 본인 macOS 사용자명으로 치환할 것.
+  ※ home-m4-api는 ~/services/home-m4-api/ 경로로 git clone 했다고 가정.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.miraclepenguin.ai-api</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/&lt;Username&gt;/services/home-m4-api/.venv/bin/uvicorn</string>
+        <string>app.main:app</string>
+        <string>--host</string>
+        <string>0.0.0.0</string>
+        <string>--port</string>
+        <string>8000</string>
+        <string>--workers</string>
+        <string>2</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/&lt;Username&gt;/services/home-m4-api</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/&lt;Username&gt;/services/home-m4-api/logs/stdout.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/&lt;Username&gt;/services/home-m4-api/logs/stderr.log</string>
+</dict>
+</plist>
