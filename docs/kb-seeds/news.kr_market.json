@@ -1,0 +1,26 @@
+{
+  "collection": "news.kr_market",
+  "model": "bge-m3",
+  "items": [
+    {
+      "text": "## SK하이닉스 1분기 사상 최대 실적\nSK하이닉스(000660) 2026 Q1 사상 최대 매출 및 영업이익 기록. AI 서버 강세에 따른 고부가 제품 HBM3E 12단 양산 시작, NVIDIA 공급 비중 확대. 외국인 순매수 5거래일 연속.",
+      "metadata": {"date": "2026-04-25", "source": "DART", "region": "kr", "tickers_mentioned": ["000660"], "topic": "semiconductor-earnings", "section_title": "SK하이닉스 사상 최대 실적", "event_type": "earnings-beat", "market_event": "외국인-순매수", "impact": "bullish"}
+    },
+    {
+      "text": "## 삼성전자 잠정실적 어닝 서프라이즈\n삼성전자(005930) 2026 Q1 잠정실적 매출 71조원(YoY +12%), 영업이익 6.6조원(YoY +900%). HBM 비중 확대 + 메모리 사이클 회복이 핵심. 2분기 가이던스 상향 기대.",
+      "metadata": {"date": "2026-04-08", "source": "DART", "region": "kr", "tickers_mentioned": ["005930"], "topic": "semiconductor-earnings", "section_title": "삼성전자 어닝 서프라이즈", "event_type": "earnings-beat", "impact": "bullish"}
+    },
+    {
+      "text": "## 현대차 미국 EV 판매 회복\n현대차(005380) 2026 Q1 IR: 미국 IRA 보조금 회복 + Ioniq 5/6/9 라인업 확대로 미국 EV 판매 YoY +35%. 영업이익률 8% 회복. 배당 상향 검토.",
+      "metadata": {"date": "2026-04-22", "source": "현대차 IR", "region": "kr", "tickers_mentioned": ["005380"], "topic": "automotive", "section_title": "현대차 EV 판매 회복", "event_type": "earnings-call", "impact": "bullish"}
+    },
+    {
+      "text": "## POSCO홀딩스 자회사 분할 보도\nPOSCO홀딩스(005490) 2차전지 양극재 자회사 분할 검토 보도, 회사 측 '확정된 바 없음' 부인. 단기 변동성 확대, 외국인 매도세. 분할 결정 시 주주가치 희석 우려.",
+      "metadata": {"date": "2026-04-18", "source": "Maeil-Business", "region": "kr", "tickers_mentioned": ["005490"], "topic": "corporate-action", "section_title": "POSCO홀딩스 분할 검토 보도", "event_type": "rumor", "market_event": "변동성-확대", "impact": "neutral"}
+    },
+    {
+      "text": "## 카카오뱅크 지분 매각 + 자사주 매입\n카카오(035720) 자회사 카카오뱅크 지분 일부 매각 결정, 매각대금 1.2조원, 자사주 매입 재원으로 활용. 주주환원 확대 신호. 다음 거래일 +4%.",
+      "metadata": {"date": "2026-04-10", "source": "DART", "region": "kr", "tickers_mentioned": ["035720", "323410"], "topic": "shareholder-return", "section_title": "카카오뱅크 지분 매각", "event_type": "disclosure", "market_event": "자사주매입", "impact": "bullish"}
+    }
+  ]
+}

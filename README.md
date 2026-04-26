@@ -246,3 +246,4 @@ export const ai = {
 | 2026-04-26 | B-7 KB/RAG Phase 1 — Qdrant + nomic-embed-text + `/v1/kb/*` 라우트 (37건 통과). docker-compose.yml 자동 기동 |
 | 2026-04-26 | B-7 한국어 KB 모델 교체 — default `nomic-embed-text` → `bge-m3` (한국어 검색 collapse 해결, 1024차원) |
 | 2026-04-26 | B-7 Phase 2 — `/v1/analyze/*` 에 `kb_collections` 자동 주입 (41건 통과) |
+| 2026-04-26 | B-8 Notion → KB 파이프라인 — news.macro/us_market/kr_market 컬렉션 + n8n 워크플로우 가이드 ([docs/n8n-pipelines.md](docs/n8n-pipelines.md)) + 시드 3종 (42건 통과) |

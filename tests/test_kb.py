@@ -171,3 +171,51 @@ def test_delete_item(client, admin_token, issued_key, respx_mock_embeddings):
     r = client.delete(f"/v1/kb/signals.test/items/{pid}", headers=headers)
     assert r.status_code == 200
     assert r.json()["deleted"] == pid
+
+
+def test_news_collections_supported(client, admin_token, issued_key, respx_mock_embeddings):
+    """B-8 — news.macro / news.us_market / news.kr_market 컬렉션 지원 확인.
+
+    별도 라우트 없이 기존 KB 라우트가 컬렉션 명을 그대로 받음. 명명 규약만 검증.
+    실제 라우팅·chunking 은 n8n 워크플로우 (docs/n8n-pipelines.md) 책임.
+    """
+    headers_admin = {"X-Admin-Token": admin_token}
+    headers_key = {"X-API-Key": issued_key["key"]}
+
+    for coll in ["news.macro", "news.us_market", "news.kr_market"]:
+        # 컬렉션 생성
+        r = client.post(
+            "/v1/kb/collections", headers=headers_admin,
+            json={"name": coll},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["name"] == coll
+        assert r.json()["model"] == "bge-m3"
+
+        # 섹션 단위 chunking 흉내 — H2 헤더 + 본문
+        r = client.post(
+            f"/v1/kb/{coll}/upsert", headers=headers_key,
+            json={"items": [
+                {
+                    "text": f"## 테스트 섹션\n{coll} 컬렉션 검증용 본문",
+                    "metadata": {
+                        "notion_page_id": "page-xyz",
+                        "section_title": "테스트 섹션",
+                        "date": "2026-04-26",
+                        "region": coll.split(".")[1] if "." in coll else "global",
+                    },
+                },
+            ]},
+        )
+        assert r.status_code == 200
+        assert r.json()["upserted"] == 1
+
+        # 검색 sanity — metadata 보존
+        r = client.post(
+            f"/v1/kb/{coll}/search", headers=headers_key,
+            json={"query": "테스트 섹션 검증", "top_k": 1},
+        )
+        assert r.status_code == 200
+        hit = r.json()["hits"][0]
+        assert hit["metadata"]["notion_page_id"] == "page-xyz"
+        assert hit["metadata"]["section_title"] == "테스트 섹션"

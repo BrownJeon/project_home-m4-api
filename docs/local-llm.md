@@ -261,10 +261,19 @@ time curl -s ...
 | 도메인 | 용도 | 권장 모델 | 텍스트 직렬화 예 | metadata 권장 |
 |---|---|---|---|---|
 | `signals.<project>` | 과거 시그널 + 결과(P&L) | `bge-m3` | "BTC 매수, RSI=30, 결과: +2% 24h" | `{symbol, side, strategy, pnl, date}` |
-| `fundamentals.<project>` | 종목 fundamentals / 공시 / 뉴스 (한국어) | `bge-m3` | "삼성전자 Q1 매출 71조, YoY +12%" | `{ticker, date, source, type}` |
+| `fundamentals.<project>` | 종목 fundamentals / 공시 (한국어) | `bge-m3` | "삼성전자 Q1 매출 71조, YoY +12%" | `{ticker, date, source, type}` |
 | `user_rules.<project>` | 사용자 전략·금기·노트 (한국어) | `bge-m3` | "FOMC 24h 전후 신규 진입 금지" | `{user, type, priority}` |
 | `macro` | 거시 지표 (혼합 언어) | `bge-m3` | "2026-04 FOMC 0.25% 인상" | `{event_type, date, impact}` |
+| **`news.macro`** ⭐ B-8 | 거시·정책·이벤트 뉴스 (n8n 자동 적재) | `bge-m3` | "## 지정학 리스크와 유가 급등\n2026년 4월 호르무즈 해협..." | `{date, source, region, topic, notion_page_id, section_title, impact, event_type}` |
+| **`news.us_market`** ⭐ B-8 | 미국 종목·섹터 뉴스 | `bge-m3` | "## NVIDIA 1분기 실적..." | 위 + `{tickers_mentioned, event_type}` |
+| **`news.kr_market`** ⭐ B-8 | 한국 종목·시장 뉴스 | `bge-m3` | "## SK하이닉스 1분기 사상 최대..." | 위 + `{tickers_mentioned, market_event}` |
 | `english_news.<project>` (예시) | 영어 뉴스 아카이브 | `nomic-embed-text` | "Fed cuts rate by 25bps in March meeting" | `{source, date}` |
+
+**B-8 news.* 컬렉션 운영 규칙**:
+- 출처: n8n workflow 가 Notion 페이지 → 섹션 단위 chunking → upsert (자세한 절차는 [docs/n8n-pipelines.md](n8n-pipelines.md))
+- 컬렉션 라우팅: Notion 페이지의 region 속성 → news.macro / news.us_market / news.kr_market
+- chunking: 마크다운 H2/H3 헤더 단위. 섹션 제목을 텍스트 첫줄에 포함 (검색 정확도 ↑)
+- analyze 라우트 자동 주입: 사용 권장 `kb_top_k=2` (뉴스는 컨텍스트 길어서 5는 과함)
 
 **모델 선택 원칙**: 한국어 또는 한·영 혼합 → `bge-m3`. 영어 전용 → `nomic-embed-text` (가볍고 빠름).
 

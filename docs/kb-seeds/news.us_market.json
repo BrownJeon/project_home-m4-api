@@ -1,0 +1,26 @@
+{
+  "collection": "news.us_market",
+  "model": "bge-m3",
+  "items": [
+    {
+      "text": "## AI 인프라 수요 폭증과 반도체 랠리\n2026년 4월 NVIDIA, AMD 등 주요 반도체 기업이 시장 예상치를 뛰어넘는 1분기 어닝 서프라이즈와 가이던스 상향. AI 컴퓨팅 인프라 수요 폭증 시그널. 필라델피아 반도체 지수(SOX)가 18거래일 연속 양봉 + 사상 최장 기록. NASDAQ 사상 최고치 경신.",
+      "metadata": {"date": "2026-04-25", "source": "내부 일일 브리핑", "region": "us", "tickers_mentioned": ["NVDA", "AMD", "AVGO", "ASML"], "topic": "semiconductor-ai", "section_title": "AI 인프라 수요 폭증과 반도체 랠리", "event_type": "earnings", "impact": "bullish-tech"}
+    },
+    {
+      "text": "## 체감 경기 악화와 소비 양극화\n2026년 4월 미시간대 소비자심리지수 잠정치 49.8로 약 50년 만 최저. 인플레이션 우려가 급격히 확대. 고소득층 소비 견조 vs 저소득층 위축으로 양극화 심화. 월마트(WMT)·코스트코 등 디스카운터는 견조, 백화점은 부진.",
+      "metadata": {"date": "2026-04-26", "source": "U.Michigan Survey", "region": "us", "tickers_mentioned": ["WMT", "COST", "TGT", "M"], "topic": "consumer-sentiment", "section_title": "체감 경기 악화와 소비 양극화", "event_type": "consumer-confidence", "impact": "mixed-consumer"}
+    },
+    {
+      "text": "## NVIDIA 1분기 실적 발표\n2026 Q1 NVDA 매출 전년 동기 대비 +130%, 데이터센터 매출 비중 90% 돌파. 가이던스 상향. AI GPU 공급 부족 지속 시사. 시간외 +6%.",
+      "metadata": {"date": "2026-04-23", "source": "NVDA IR", "region": "us", "tickers_mentioned": ["NVDA"], "topic": "earnings", "section_title": "NVIDIA 1분기 실적", "event_type": "earnings-beat", "impact": "bullish"}
+    },
+    {
+      "text": "## 빅테크 랠리 vs 가치주 약세\n2026년 4월 빅테크(AAPL, MSFT, GOOGL, META, AMZN) +3~8% / 가치주 ETF(VTV) -1.5%. AI 자본지출 확대 사이클이 빅테크에 집중. 가치주는 유가·금리 부담.",
+      "metadata": {"date": "2026-04-24", "source": "Bloomberg", "region": "us", "tickers_mentioned": ["AAPL", "MSFT", "GOOGL", "META", "AMZN", "VTV"], "topic": "sector-rotation", "section_title": "빅테크 랠리 vs 가치주", "event_type": "sector-flow", "impact": "tech-bullish"}
+    },
+    {
+      "text": "## Tesla 1분기 실적 부진\n2026 Q1 Tesla 인도량 전년 동기 대비 -8%, ASP 하락. 중국 BYD 가격 경쟁 심화. 주가 -5%. FSD V13 업데이트 호재는 일시적 만회만.",
+      "metadata": {"date": "2026-04-22", "source": "Tesla IR", "region": "us", "tickers_mentioned": ["TSLA", "BYD"], "topic": "earnings", "section_title": "Tesla 1분기 부진", "event_type": "earnings-miss", "impact": "bearish-ev"}
+    }
+  ]
+}
