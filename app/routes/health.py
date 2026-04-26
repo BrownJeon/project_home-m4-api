@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from .. import kb
 from ..config import get_settings
 from ..ollama_client import list_models
 from ..store import get_redis
@@ -28,8 +29,8 @@ async def models():
 
 @router.get("/health/deep")
 async def deep_health():
-    """Ollama / Redis 둘 다 살아있는지 검사."""
-    out = {"ollama": False, "redis": False}
+    """Ollama / Redis / Qdrant 살아있는지 검사. 의존 인프라 중 하나라도 죽으면 클라이언트는 부분 기능만 사용 가능."""
+    out = {"ollama": False, "redis": False, "qdrant": False}
     try:
         await list_models()
         out["ollama"] = True
@@ -41,4 +42,5 @@ async def deep_health():
         out["redis"] = True
     except Exception:
         pass
+    out["qdrant"] = await kb.ping()
     return out

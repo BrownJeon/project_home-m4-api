@@ -7,14 +7,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routes import admin, analyze, chat, embed, health
+from .routes import admin, analyze, chat, embed, health, kb
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="home-m4-api",
         version="0.1.0",
-        description="Mac M4 AI Hub — Ollama wrapper + per-project API key auth.",
+        description="Mac M4 AI Hub — Ollama wrapper + per-project API key auth + KB(RAG).",
     )
 
     # 내부망 + Authelia 통과 외부 호출만 받음 — 모든 origin 허용
@@ -30,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router, tags=["chat"])
     app.include_router(embed.router, tags=["embed"])
     app.include_router(analyze.router, tags=["analyze"])
+    app.include_router(kb.router, tags=["kb"])
     app.include_router(admin.router, tags=["admin"])
 
     @app.get("/")
@@ -37,21 +38,29 @@ def create_app() -> FastAPI:
         s = get_settings()
         return {
             "service": "home-m4-api",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "ollama_base": s.ollama_base,
+            "qdrant_url": s.qdrant_url,
             "endpoints": [
-                "GET  /health",
-                "GET  /health/deep",
-                "GET  /v1/models",
-                "POST /v1/chat",
-                "POST /v1/generate",
-                "POST /v1/embed",
-                "POST /v1/analyze/trading-signal",
-                "POST /v1/analyze/news-sentiment",
-                "POST /admin/keys (X-Admin-Token)",
-                "GET  /admin/keys",
+                "GET    /health",
+                "GET    /health/deep",
+                "GET    /v1/models",
+                "POST   /v1/chat",
+                "POST   /v1/generate",
+                "POST   /v1/embed",
+                "POST   /v1/analyze/trading-signal",
+                "POST   /v1/analyze/news-sentiment",
+                "POST   /v1/kb/collections (X-Admin-Token)",
+                "GET    /v1/kb/collections",
+                "DELETE /v1/kb/collections/{name} (X-Admin-Token)",
+                "POST   /v1/kb/{collection}/upsert",
+                "POST   /v1/kb/{collection}/search",
+                "DELETE /v1/kb/{collection}/items/{point_id}",
+                "GET    /v1/kb/{collection}/stats",
+                "POST   /admin/keys (X-Admin-Token)",
+                "GET    /admin/keys",
                 "DELETE /admin/keys/{key}",
-                "GET  /admin/usage/{key}",
+                "GET    /admin/usage/{key}",
             ],
         }
 

@@ -1,0 +1,290 @@
+# 로컬 LLM 운영·구현 가이드 (Ollama on Mac mini M4)
+
+> **본 문서는 home-m4-api 프로젝트의 모든 LLM 관련 작업의 단일 출처입니다.**
+> 셋업 절차는 [README.md](../README.md), 본 문서는 **동작 원리·호출 절차·구현 패턴** 중심.
+
+---
+
+## 1. 개요
+
+### 왜 로컬 LLM(Ollama on M4)인가
+| 비교 항목 | 로컬 (Ollama on M4) | 외부 (Claude API) |
+|---|---|---|
+| 비용 | 전기료만 | 토큰당 과금 (유료) |
+| 지연 | ~50-200ms (warm) / 1-3s (cold) | 500ms-2s (네트워크 포함) |
+| 데이터 프라이버시 | 모두 사내 | 외부 전송 |
+| 모델 품질 | llama3.3 70B 까지 (M4 메모리 한도) | Opus 4.7 1M context |
+| 가용성 | M4·가정 인터넷 의존 | 99.x% SLA |
+
+### 역할 분리 원칙
+- **로컬 (이 게이트웨이)**: 임베딩, 뉴스 감성 분류, 단순 평가, 대량 저비용 호출, 사내 데이터
+- **외부 Claude API**: 복잡한 추론·중요한 의사결정·1M 컨텍스트 필요 시
+- 호출 측(예: tradinginvest analyst)에서 두 경로를 명시적으로 분기. 본 게이트웨이는 로컬만 담당.
+
+---
+
+## 2. 모델 매트릭스
+
+> **B-1(M4 실기동) 후 prompt-engineer가 실측 채울 것.** 아래는 초기 권장값.
+
+| 모델 | 파라미터 | 용도 | 메모리(추정) | 컨텍스트 | JSON 안정성 | 평균 지연(M4) |
+|---|---|---|---|---|---|---|
+| `llama3:8b` | 8B | 기본 chat/generate, 빠른 분석 | ~5GB | 8K | 보통 | TBD |
+| `llama3.3` | 70B | 복잡한 추론, 시그널 평가 | ~40GB | 128K | 양호 | TBD |
+| `qwen2:7b` | 7B | 한국어 강함 | ~4GB | 32K | 양호 | TBD |
+| `nomic-embed-text` | - | 임베딩 (`/v1/embed`) | ~0.3GB | - | - | TBD |
+
+기본값은 `app/config.py` 의 `OLLAMA_DEFAULT_CHAT_MODEL` / `OLLAMA_DEFAULT_EMBED_MODEL` 로 제어. 호출 시 `model` 파라미터로 override 가능.
+
+**모델 추가 절차** (prompt-engineer 주관):
+1. M4에서 `ollama pull <model>` → 디스크·메모리 사용 확인
+2. 동일 입력 5회 호출 → JSON 위반율, 지연 측정
+3. 본 표에 행 추가
+4. 사용처(라우트 또는 클라이언트)에 권장값 반영
+
+---
+
+## 3. 호출 흐름
+
+```
+클라이언트 (X-API-Key)
+    │  POST /v1/chat
+    ▼
+FastAPI (app/main.py)
+    │  Depends(require_api_key) → Redis 키 검증 + rate limit + usage 증가
+    ▼
+라우트 핸들러 (app/routes/chat.py)
+    │  Pydantic 검증
+    │  (분석 라우트인 경우) prompts/<domain>.py 에서 system + user 프롬프트 조립
+    ▼
+ollama_client.py
+    │  httpx AsyncClient → POST http://localhost:11434/api/chat
+    │  timeout: 300s read (LLM 추론 시간 고려)
+    ▼
+Ollama
+    │  모델 로드(웜업 시 5-30s) → 추론 → 스트리밍/일괄 응답
+    ▼
+ollama_client.py → 라우트 핸들러
+    │  (분석 라우트인 경우) _extract_json 후처리
+    ▼
+클라이언트 응답
+```
+
+### 단계별 책임
+| 단계 | 책임 에이전트 | 주요 파일 |
+|---|---|---|
+| 인증·rate limit | developer | `app/auth.py`, `app/ratelimit.py`, `app/store.py` |
+| 라우트 핸들러 | developer | `app/routes/*.py` |
+| 프롬프트 조립 | prompt-engineer | `app/prompts/*.py` |
+| Ollama 호출 | developer | `app/ollama_client.py` |
+| JSON 후처리 | developer (`_extract_json`) + prompt-engineer (system 프롬프트로 강제) | `app/routes/analyze.py`, `app/prompts/*` |
+
+---
+
+## 4. 프롬프트 구현 패턴
+
+### 4.1 모듈 규약 (`app/prompts/<domain>.py`)
+
+```python
+# system 프롬프트 — 역할·출력 포맷·금지 사항 명시. 마지막에 "JSON만 출력" 강조
+system_prompt = """당신은 …. 다음 JSON 스키마로만 응답하라:
+{
+  "decision": "execute" | "skip" | "warn",
+  "confidence": 0-100,
+  "reasoning": "한국어 한 문장",
+  "warnings": [...]
+}
+JSON 외 텍스트는 출력하지 말 것."""
+
+def build_user_prompt(symbol: str, side: str, ...) -> str:
+    """입력 정규화 + 컨텍스트 주입."""
+    return f"종목={symbol}, 방향={side}, …"
+
+# (옵션) tester가 검증에 사용
+output_schema = {
+    "type": "object",
+    "required": ["decision", "confidence", "reasoning", "warnings"],
+    "properties": {
+        "decision": {"enum": ["execute", "skip", "warn"]},
+        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        ...
+    },
+}
+```
+
+### 4.2 JSON 강제 기법 (현 코드 패턴 유지)
+1. **system 프롬프트에 명시** — "JSON 외 텍스트 금지" + 스키마 인라인
+2. **temperature 낮춤** — 분석 0.2, 감성 0.3
+3. **`_extract_json` 후처리** — `app/routes/analyze.py` 의 헬퍼. 모델이 ```json ... ``` 등 부가 텍스트를 같이 출력해도 첫 JSON 객체를 추출
+4. **(필요 시) Ollama format 옵션** — `options={"format": "json"}` (모델 지원 시 강제 JSON 모드)
+
+### 4.3 실패 사례 카탈로그 (실측되면 누적)
+
+| 증상 | 모델 | 원인 | 대응 |
+|---|---|---|---|
+| (예시) "다음은 결과입니다:" 접두 동반 | llama3:8b | system 무시 | system 마지막 줄에 "JSON 외 출력 금지" 재강조 |
+| (TBD) | | | |
+
+새 케이스 발견 시 prompt-engineer가 위 표 + `tests/test_prompts/test_<domain>.py` 회귀 케이스 추가.
+
+---
+
+## 5. 모델 운영 (Ollama CLI)
+
+```bash
+# 설치된 모델 목록
+ollama list
+
+# 모델 다운로드 (M4 SSD 소비)
+ollama pull llama3
+ollama pull llama3.3
+ollama pull nomic-embed-text
+
+# 삭제
+ollama rm llama3.2
+
+# 모델 정보
+ollama show llama3 --modelfile
+```
+
+### 메모리 정책 (`OLLAMA_KEEP_ALIVE`)
+- 기본 5분 — 마지막 호출 후 5분간 메모리 유지, 이후 unload
+- 상시 호출(예: 자동매매 시그널)이면 `1h` 이상으로 늘려 콜드 스타트 방지
+- 설정 위치: launchd plist 환경 변수 또는 `~/.zshrc` 영속
+
+### 콜드 스타트 vs 웜업 측정
+```bash
+# 콜드 (모델 unload된 상태)
+ollama stop llama3
+time curl -s http://localhost:11434/api/generate \
+  -d '{"model":"llama3","prompt":"hi","stream":false}'
+
+# 웜 (직후 재호출)
+time curl -s ...
+```
+
+---
+
+## 6. 성능·튜닝
+
+| 파라미터 | 기본 | 영향 | 권장 |
+|---|---|---|---|
+| `OLLAMA_NUM_PARALLEL` | 1 (M4) | 동시 요청 처리 수 | 게이트웨이가 다중 클라이언트면 2-4 |
+| `num_ctx` | 모델별 | 컨텍스트 윈도우. 클수록 메모리·지연↑ | 분석 라우트는 2048-4096 |
+| `temperature` | 0.7 | 결정성 (낮을수록 결정적) | JSON 강제는 0.2-0.3 |
+| `top_p` | 0.9 | nucleus sampling | JSON은 0.8 |
+| `OLLAMA_KEEP_ALIVE` | 5m | unload 지연 | 상시 호출은 1h+ |
+
+### 응답 캐시 (`app/cache.py`)
+- 키: `cache:<sha256(method|path|json.dumps(body, sort_keys=True))>` — 결정성 확보
+- TTL: `RESPONSE_CACHE_TTL` env 초 단위. **0이면 전 라우트 우회** (기본)
+- **적용 범위**: `/v1/embed` 만 — 결정적 응답이므로 안전
+- **비대상**: `/v1/chat`, `/v1/generate`, `/v1/analyze/*` — temperature > 0 이라 비결정적. 코드에서도 의도적으로 캐시 호출 안 함
+- 캐시 적중 시 응답에 `"cached": true` 필드 부가 (디버깅 용이)
+- 임베딩 모델(`nomic-embed-text` 등)은 동일 입력 → 동일 벡터 → 캐시 ON 권장 (`RESPONSE_CACHE_TTL=86400` = 24h 등)
+
+---
+
+## 7. 장애 시나리오
+
+| 증상 | 원인 | HTTP 응답 | 복구 |
+|---|---|---|---|
+| `/health/deep` ollama_ok=false | Ollama 미기동 | 200 (deep만 ok=false) | `brew services restart ollama` |
+| 모든 추론 라우트 502 | 모델 미설치 | 502 + Ollama error 메시지 | `ollama pull <model>` |
+| 타임아웃 (300s 초과) | 모델 너무 큼 또는 num_ctx 큼 | 504 | 작은 모델로 교체 또는 `num_ctx` 축소 |
+| 메모리 부족 (응답 느림 + swap) | M4 메모리 한계 (16GB/24GB) | 정상 응답이지만 지연 ↑↑ | 다른 모델 unload (`ollama stop`) |
+| `502 LLM returned non-JSON` | system 무시 | 502 | prompt-engineer 재설계, temp 낮추기 |
+| Ollama 연결 실패 (외부망에서) | `OLLAMA_HOST` 0.0.0.0 미설정 | - | launchd 환경에 `OLLAMA_HOST=0.0.0.0:11434` 영속 |
+| `/health/deep` qdrant_ok=false | Docker Desktop 미기동 또는 컨테이너 down | 200 (deep만 ok=false), KB 라우트만 503 | `open -a Docker` → `cd ~/services/home-m4-api && docker compose up -d` |
+| KB upsert/search 502 "embedding dim mismatch" | 컬렉션 생성 후 모델 변경 | 502 | 컬렉션 삭제 후 재생성 (모델 = 영구 고정) |
+| KB 생성 실패 "embedding model returned empty vector" | 임베딩 모델 미설치 | 500 | `ollama pull nomic-embed-text` |
+| Qdrant 데이터 손실 | volume 마운트 실패 | - | `~/services/qdrant_storage` 권한·존재 확인. 백업은 디렉토리 통째 복사 |
+
+실측 사례는 본 표 + `README.md` 트러블슈팅 표에 누적.
+
+---
+
+## 8. 신규 분석 라우트 추가 절차
+
+> Prompt-Engineer 주관, 5단계. 다른 에이전트와 직렬형 협업.
+
+| # | 작업 | 담당 | 산출물 |
+|---|---|---|---|
+| 1 | 프롬프트 작성 | prompt-engineer | `app/prompts/<domain>.py` (`system_prompt`, `build_user_prompt`, `output_schema`) |
+| 2 | 회귀 테스트 작성 | prompt-engineer | `tests/test_prompts/test_<domain>.py` (입력별 JSON 스키마 검증) |
+| 3 | 라우트 사양 정리 | prompt-engineer → leader | 요청 Pydantic 모델, 응답 Pydantic 모델, temperature, 모델명 |
+| 4 | 라우트 핸들러 추가 | leader → developer | `app/routes/analyze.py` 에 핸들러 + `_extract_json` 재사용 |
+| 5 | 통합 검증 | tester | 정상·에지·인증 실패 + 프롬프트 회귀 통과 → leader 보고 |
+
+### 체크리스트 (단계별)
+- [ ] system 프롬프트가 "JSON 외 출력 금지" 명시했는가
+- [ ] `output_schema` 가 라우트 응답 모델과 일치하는가
+- [ ] 회귀 테스트가 외부 Ollama 없이 (httpx mock으로) 실행되는가
+- [ ] 핸들러에 `Depends(require_api_key)` 적용했는가
+- [ ] `README.md` API 표면 표에 신규 엔드포인트 추가했는가 (leader)
+- [ ] 본 문서 §2 모델 매트릭스에 사용 모델이 등재되어 있는가
+
+---
+
+## 9. Knowledge Base (RAG)
+
+> 게이트웨이 자체에 KB(벡터 DB) 통합. 클라이언트는 자체 RAG를 구축할 필요 없이 `/v1/kb/*` 엔드포인트로 학습·검색.
+
+### 9.1 인프라
+- **벡터 DB**: Qdrant (`docker-compose.yml`, `restart: unless-stopped` → M4 부팅 시 자동 복귀)
+- **임베딩 모델**: `nomic-embed-text` (Ollama 공식, 768차원, 결정적)
+- **메타데이터 저장소**: Redis (`kbcoll:<name>` 해시) — Qdrant 자체에 collection-level 메타가 약해 보강
+
+### 9.2 컬렉션 명명 규약
+형식: `<domain>.<project>` (예: `signals.tradinginvest`, `fundamentals.stockinvest`, `macro` 글로벌)
+
+| 도메인 | 용도 | 텍스트 직렬화 예 | metadata 권장 |
+|---|---|---|---|
+| `signals.<project>` | 과거 시그널 + 결과(P&L) | "BTC 매수, RSI=30, 결과: +2% 24h" | `{symbol, side, strategy, pnl, date}` |
+| `fundamentals.<project>` | 종목 fundamentals / 공시 / 뉴스 | "삼성전자 Q1 매출 71조, YoY +12%" | `{ticker, date, source, type}` |
+| `user_rules.<project>` | 사용자 전략·금기·노트 | "FOMC 24h 전후 신규 진입 금지" | `{user, type, priority}` |
+| `macro` | 거시 지표 (전 프로젝트 공통) | "2026-04 FOMC 0.25% 인상" | `{event_type, date, impact}` |
+
+### 9.3 모델 영구 고정 정책
+컬렉션 생성 시 임베딩 모델·차원이 영구 고정. 모델 교체 시 신규 컬렉션 생성 + 재인덱싱이 유일한 경로 — 다른 모델로 인덱싱한 벡터는 같은 의미 공간이 아니므로 섞으면 검색 품질 붕괴.
+
+### 9.4 클라이언트 사용 흐름
+```
+1. (관리자 1회) POST /v1/kb/collections {name, model?}      # admin token 필요
+2. (앱) POST   /v1/kb/{collection}/upsert {items[]}          # 비동기로 KB 적재
+3. (앱) POST   /v1/kb/{collection}/search {query, top_k?}    # 분석 직전에 컨텍스트 검색
+4. (앱) → 검색 결과 hits 를 prompt 의 context 에 주입 → /v1/analyze/* 호출
+```
+
+Phase 2 (예정): 4단계가 게이트웨이 내부에서 자동 처리되도록 `/v1/analyze/*` 라우트에 `kb_collection` 파라미터 도입.
+
+### 9.5 검색 품질 검증 체크리스트
+- [ ] top-k=5 결과의 1순위가 query와 의미적으로 명확히 관련 있는가
+- [ ] score 분포: 1순위 ≥ 0.7 (cosine), 마지막 ≤ 0.4 면 컬렉션 노이즈 의심
+- [ ] 동일 query 5회 호출 시 결과 동일 (결정적 임베딩)
+- [ ] metadata 필터로 도메인 격리가 의도대로 동작하는가
+
+### 9.6 운영
+- **백업**: `~/services/qdrant_storage/` 디렉토리 통째 복사. Qdrant는 segment 파일 기반이라 RDB와 달리 단일 파일 아님
+- **컨테이너 재기동**: `cd ~/services/home-m4-api && docker compose restart qdrant`
+- **컬렉션 삭제 후 재생성**: 인덱스 다시 만드는 비용 큼 — 실수로 삭제하지 말 것. admin 토큰으로 보호
+- **데이터 누적**: 100만 벡터 미만이면 M4 디스크 1GB 미만. 1000만 넘기면 segment 압축·볼륨 증설 검토
+
+### 9.7 신규 컬렉션 추가 절차
+
+| # | 작업 | 담당 |
+|---|---|---|
+| 1 | 컬렉션 명·도메인 의미 결정 | leader (사용자 협의) |
+| 2 | 텍스트 직렬화·metadata 스키마 정의 → 본 문서 §9.2 표에 행 추가 | prompt-engineer |
+| 3 | `POST /v1/kb/collections` 호출 (admin token) — M4 실 환경 | leader / 운영자 |
+| 4 | 시드 데이터 작성 → `docs/kb-seeds/<collection>.json` | prompt-engineer |
+| 5 | 클라이언트 wiring (upsert·search) 추가 | 해당 프로젝트 개발자 |
+
+---
+
+## 변경 이력
+
+| 날짜 | 변경 |
+|---|---|
+| 2026-04-26 | 초기 작성 — 골격 단계 기준. §2 모델 매트릭스·§4.3 실패 카탈로그·§7 실측은 B-1 검증 후 채움 |
+| 2026-04-26 | §9 RAG 추가 (Qdrant + nomic-embed-text Phase 1) — 컬렉션 명명, 운영, 검증 체크리스트 |

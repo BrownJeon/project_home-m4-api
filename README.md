@@ -1,6 +1,6 @@
 # home-m4-api
 
-**Mac M4 AI Hub** — Ollama 위에 얹은 인증·rate limit·표준 라우팅 레이어. 모든 홈서버 프로젝트(코인·주식 자동매매, n8n, 신규 프로젝트 등)가 공통으로 사용하는 AI API 서버.
+**Mac M4 AI Hub** — Ollama + Qdrant 위에 얹은 인증·rate limit·KB(RAG)·표준 라우팅 레이어. 모든 홈서버 프로젝트(코인·주식 자동매매, n8n, 신규 프로젝트 등)가 공통으로 사용하는 AI API 서버.
 
 ---
 
@@ -12,8 +12,9 @@ client (X-API-Key 헤더)
    │ https://api.미라클펭귄.com    ← 외부 (Authelia + nginx)
    ▼
 FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
-   ├─ Ollama :11434         (LLM 추론)
-   ├─ Redis :6379            (API key + rate limit + 캐시 + RDB persist)
+   ├─ Ollama :11434         (LLM 추론·임베딩)
+   ├─ Redis :6379            (API key + rate limit + 캐시 + KB 메타 + RDB persist)
+   ├─ Qdrant :6333           (KB 벡터 DB — docker compose, restart=unless-stopped)
    └─ (Celery worker — 미도입, 5분+ 작업 생기면 추가)
 ```
 
@@ -30,6 +31,13 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | POST | `/v1/embed` | 임베딩 |
 | POST | `/v1/analyze/trading-signal` | 시그널 평가(JSON 강제) |
 | POST | `/v1/analyze/news-sentiment` | 뉴스 감성 |
+| POST | `/v1/kb/collections` | KB 컬렉션 생성 (X-Admin-Token, 모델 영구 고정) |
+| GET | `/v1/kb/collections` | 컬렉션 목록 |
+| DELETE | `/v1/kb/collections/{name}` | 컬렉션 삭제 (X-Admin-Token) |
+| POST | `/v1/kb/{collection}/upsert` | 항목 적재 (text → 임베딩 → Qdrant) |
+| POST | `/v1/kb/{collection}/search` | 의미 검색 top-k |
+| DELETE | `/v1/kb/{collection}/items/{id}` | 항목 삭제 |
+| GET | `/v1/kb/{collection}/stats` | 컬렉션 통계 |
 | POST | `/admin/keys` | API key 발급 (X-Admin-Token) |
 | GET | `/admin/keys` | API key 목록 |
 | DELETE | `/admin/keys/{key}` | 비활성화 |
@@ -44,10 +52,33 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 ```bash
 # Homebrew 패키지
 brew install python@3.12 redis pyenv
+brew install --cask docker   # Qdrant 컨테이너 호스트
 
 # Redis 부팅 시 자동 시작 + RDB persistence (기본 활성)
 brew services start redis
 redis-cli ping   # → PONG
+
+# Docker Desktop 자동 기동 활성화 (M4 부팅 시 컨테이너 자동 복귀에 필수)
+open -a Docker
+# Docker Desktop → Settings → General → ☑ "Start Docker Desktop when you log in"
+# (선택) System Settings → Users & Groups → Automatically log in as: <user>
+#   → 무인 부팅 시에도 Docker가 자동 기동되도록
+
+# Ollama 임베딩 모델 (KB 사용 시 필수)
+ollama pull nomic-embed-text
+```
+
+### 1.5) Qdrant (KB 벡터 DB) 자동 기동 컨테이너
+
+```bash
+mkdir -p ~/services/qdrant_storage
+cd ~/services/home-m4-api
+docker compose up -d
+docker compose ps   # qdrant: running
+curl http://localhost:6333/readyz   # → ok
+
+# 부팅 시 자동 복귀: docker-compose.yml 의 restart: unless-stopped 정책
+# Docker Desktop이 떠 있으면 컨테이너는 자동으로 다시 올라옴
 ```
 
 ### 2) 저장소 clone
@@ -211,3 +242,5 @@ export const ai = {
 | 날짜 | 변경 |
 |---|---|
 | 2026-04-26 | 초기 골격 — chat/embed/analyze/admin 라우트 + Redis 인증·rate limit |
+| 2026-04-26 | B-2 응답 캐시(`app/cache.py`, embed 적용), B-3 테스트 인프라(25건) |
+| 2026-04-26 | B-7 KB/RAG Phase 1 — Qdrant + nomic-embed-text + `/v1/kb/*` 라우트 (37건 통과). docker-compose.yml 자동 기동 |

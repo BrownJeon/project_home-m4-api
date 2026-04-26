@@ -1,0 +1,26 @@
+{
+  "collection": "fundamentals.stockinvest",
+  "model": "nomic-embed-text",
+  "items": [
+    {
+      "text": "삼성전자(005930) 2026 Q1 잠정실적: 매출 71조원(YoY +12%), 영업이익 6.6조원(YoY +900%), HBM 비중 확대",
+      "metadata": {"ticker": "005930", "date": "2026-04-08", "source": "DART", "type": "earnings"}
+    },
+    {
+      "text": "SK하이닉스(000660) 공시: HBM3E 12단 양산 시작, NVIDIA 공급 비중 확대 예고",
+      "metadata": {"ticker": "000660", "date": "2026-03-25", "source": "DART", "type": "disclosure"}
+    },
+    {
+      "text": "현대차(005380) 2026 Q1 IR: 미국 IRA 보조금 회복으로 EV 판매 YoY +35%",
+      "metadata": {"ticker": "005380", "date": "2026-04-22", "source": "company-IR", "type": "earnings-call"}
+    },
+    {
+      "text": "POSCO홀딩스(005490) 뉴스: 2차전지 양극재 자회사 분할 검토 보도, 회사 측 '확정된 바 없음' 부인",
+      "metadata": {"ticker": "005490", "date": "2026-04-18", "source": "Maeil-Business", "type": "news-rumor"}
+    },
+    {
+      "text": "카카오(035720) 공시: 자회사 카카오뱅크 지분 일부 매각 결정, 매각대금 1.2조원, 자사주 매입 재원으로 활용",
+      "metadata": {"ticker": "035720", "date": "2026-04-10", "source": "DART", "type": "disclosure"}
+    }
+  ]
+}

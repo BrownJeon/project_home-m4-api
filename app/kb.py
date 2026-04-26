@@ -1,0 +1,220 @@
+"""Knowledge Base — Qdrant 벡터 DB wrapper.
+
+설계:
+- 컬렉션 = 도메인+프로젝트 단위 (`<domain>.<project>` 권장)
+- 컬렉션 메타(임베딩 모델, dim, 생성 시각)는 Redis(`kbcoll:<name>` 해시)에 저장
+  Qdrant는 자체적으로 collection-level metadata 저장이 약해서 Redis로 보강
+- 임베딩 모델은 collection 생성 시 고정. 이후 변경 불가 (벡터 의미 일관성)
+- Point ID: 텍스트 sha256 → UUID 변환 (Qdrant ID는 int 또는 UUID 형식만 허용)
+
+키 스키마(Redis):
+  kbcoll:<name>  → hash {model, dim, created_at}
+  kbindex        → set of all collection names (관리용)
+"""
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import Distance, PointStruct, VectorParams
+
+from . import ollama_client
+from .config import get_settings
+from .store import get_redis
+
+_qdrant: Optional[AsyncQdrantClient] = None
+
+
+def get_qdrant() -> AsyncQdrantClient:
+    """전역 Qdrant 클라이언트. 운영은 URL, 테스트는 conftest에서 :memory: 인스턴스로 교체."""
+    global _qdrant
+    if _qdrant is None:
+        _qdrant = AsyncQdrantClient(url=get_settings().qdrant_url)
+    return _qdrant
+
+
+def make_point_id(text: str) -> str:
+    """결정적 ID — 동일 text는 동일 UUID. 중복 upsert 시 갱신."""
+    h = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+    return str(uuid.UUID(h))
+
+
+# ---------- Collection ----------
+
+async def create_collection(name: str, model: Optional[str] = None) -> dict:
+    """컬렉션 생성. 모델·dim은 영구 고정. 이미 존재하면 ValueError."""
+    s = get_settings()
+    model = model or s.kb_default_embed_model
+    r = get_redis()
+
+    if await r.exists(f"kbcoll:{name}"):
+        raise ValueError(f"collection {name} already exists")
+
+    # 1) 임베딩 1회 호출로 dim 측정 — 모델별 차원이 다름 (nomic-embed-text=768 등)
+    sample = await ollama_client.embeddings("dimension probe", model=model)
+    dim = len(sample)
+    if dim == 0:
+        raise RuntimeError(f"embedding model {model} returned empty vector")
+
+    # 2) Qdrant 컬렉션 생성
+    client = get_qdrant()
+    await client.create_collection(
+        collection_name=name,
+        vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
+    )
+
+    # 3) 메타 저장
+    now = datetime.now(timezone.utc).isoformat()
+    meta = {"model": model, "dim": str(dim), "created_at": now}
+    pipe = r.pipeline()
+    pipe.hset(f"kbcoll:{name}", mapping=meta)
+    pipe.sadd("kbindex", name)
+    await pipe.execute()
+
+    return {"name": name, "model": model, "dim": dim, "created_at": now}
+
+
+async def get_collection_meta(name: str) -> Optional[dict]:
+    r = get_redis()
+    data = await r.hgetall(f"kbcoll:{name}")
+    if not data:
+        return None
+    return {
+        "name": name,
+        "model": data.get("model", ""),
+        "dim": int(data.get("dim", "0") or 0),
+        "created_at": data.get("created_at", ""),
+    }
+
+
+async def list_collections() -> list[dict]:
+    r = get_redis()
+    names = await r.smembers("kbindex")
+    out = []
+    for n in sorted(names):
+        meta = await get_collection_meta(n)
+        if meta:
+            out.append(meta)
+    return out
+
+
+async def delete_collection(name: str) -> bool:
+    r = get_redis()
+    if not await r.exists(f"kbcoll:{name}"):
+        return False
+    client = get_qdrant()
+    try:
+        await client.delete_collection(collection_name=name)
+    except Exception:
+        # Qdrant 컬렉션이 이미 삭제되었거나 누락된 경우도 메타는 정리한다
+        pass
+    pipe = r.pipeline()
+    pipe.delete(f"kbcoll:{name}")
+    pipe.srem("kbindex", name)
+    await pipe.execute()
+    return True
+
+
+# ---------- Items ----------
+
+async def upsert_items(
+    collection: str,
+    items: list[dict[str, Any]],
+) -> dict:
+    """items: [{id?, text, metadata?}]. id 없으면 sha256 기반 결정적 UUID."""
+    meta = await get_collection_meta(collection)
+    if meta is None:
+        raise LookupError(f"collection {collection} not found")
+
+    if not items:
+        return {"upserted": 0, "ids": []}
+
+    # 일괄 임베딩 호출 — 현 ollama_client는 단발만 지원하므로 순차 호출.
+    # 향후 대량 처리 시 ollama batch 또는 비동기 gather 도입 검토.
+    points: list[PointStruct] = []
+    out_ids: list[str] = []
+    for it in items:
+        text = it["text"]
+        vec = await ollama_client.embeddings(text, model=meta["model"])
+        if len(vec) != meta["dim"]:
+            raise RuntimeError(
+                f"embedding dim {len(vec)} != collection dim {meta['dim']} (model={meta['model']})"
+            )
+        pid = it.get("id") or make_point_id(text)
+        payload = {"text": text, "metadata": it.get("metadata", {})}
+        points.append(PointStruct(id=pid, vector=vec, payload=payload))
+        out_ids.append(pid)
+
+    client = get_qdrant()
+    await client.upsert(collection_name=collection, points=points)
+    return {"upserted": len(points), "ids": out_ids}
+
+
+async def search(
+    collection: str,
+    query: str,
+    top_k: Optional[int] = None,
+    filter_: Optional[dict] = None,
+) -> list[dict]:
+    meta = await get_collection_meta(collection)
+    if meta is None:
+        raise LookupError(f"collection {collection} not found")
+
+    s = get_settings()
+    k = top_k or s.kb_default_top_k
+
+    qvec = await ollama_client.embeddings(query, model=meta["model"])
+    client = get_qdrant()
+    # query_points는 1.10+ API. legacy search() 도 동일 동작.
+    res = await client.query_points(
+        collection_name=collection,
+        query=qvec,
+        limit=k,
+        with_payload=True,
+    )
+    points = getattr(res, "points", res)  # 일부 클라이언트 버전 호환
+    hits = []
+    for p in points:
+        payload = p.payload or {}
+        hits.append({
+            "id": str(p.id),
+            "score": float(p.score),
+            "text": payload.get("text", ""),
+            "metadata": payload.get("metadata", {}),
+        })
+    return hits
+
+
+async def delete_item(collection: str, point_id: str) -> bool:
+    meta = await get_collection_meta(collection)
+    if meta is None:
+        raise LookupError(f"collection {collection} not found")
+    client = get_qdrant()
+    await client.delete(collection_name=collection, points_selector=[point_id])
+    return True
+
+
+async def collection_stats(collection: str) -> dict:
+    meta = await get_collection_meta(collection)
+    if meta is None:
+        raise LookupError(f"collection {collection} not found")
+    client = get_qdrant()
+    info = await client.get_collection(collection_name=collection)
+    return {
+        **meta,
+        "points_count": getattr(info, "points_count", None),
+        "vectors_count": getattr(info, "vectors_count", None),
+        "status": str(getattr(info, "status", "")),
+    }
+
+
+async def ping() -> bool:
+    """Qdrant 연결 확인 — /health/deep 용."""
+    try:
+        await get_qdrant().get_collections()
+        return True
+    except Exception:
+        return False

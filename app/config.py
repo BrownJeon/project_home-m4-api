@@ -13,9 +13,14 @@ class Settings(BaseSettings):
 
     ollama_base: str = "http://localhost:11434"
     ollama_default_chat_model: str = "llama3"
-    ollama_default_embed_model: str = "llama3"
+    ollama_default_embed_model: str = "nomic-embed-text"
 
     redis_url: str = "redis://localhost:6379/0"
+
+    # Qdrant — Knowledge Base 벡터 DB. docker-compose 의 host port와 일치.
+    qdrant_url: str = "http://localhost:6333"
+    kb_default_embed_model: str = "nomic-embed-text"
+    kb_default_top_k: int = 5
 
     default_rate_limit_per_min: int = 60
     default_rate_limit_per_day: int = 10000

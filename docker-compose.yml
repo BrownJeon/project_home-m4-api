@@ -1,0 +1,19 @@
+# M4 자동 기동 인프라.
+# 부팅 시퀀스: macOS 부팅 → 자동 로그인 → Docker Desktop("Start at login") → restart=unless-stopped 정책으로 컨테이너 자동 복귀.
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: home-m4-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"   # HTTP — 내부망 한정
+      - "127.0.0.1:6334:6334"   # gRPC — 옵션
+    volumes:
+      - ~/services/qdrant_storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/6333'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

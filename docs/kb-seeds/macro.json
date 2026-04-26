@@ -1,0 +1,26 @@
+{
+  "collection": "macro",
+  "model": "nomic-embed-text",
+  "items": [
+    {
+      "text": "2026-03-19 FOMC 0.25%p 인하, 점도표 연내 추가 2회 인하 시사. 위험자산 단기 호재",
+      "metadata": {"event_type": "FOMC", "date": "2026-03-19", "impact": "bullish-risk-asset"}
+    },
+    {
+      "text": "2026-04 미국 CPI 3.1% YoY, 컨센서스 부합. 인플레 기대 안정",
+      "metadata": {"event_type": "US-CPI", "date": "2026-04-10", "impact": "neutral"}
+    },
+    {
+      "text": "VIX 지수 14대 진입, 2024년 말 이후 최저 수준. 시장 공포감 낮음",
+      "metadata": {"event_type": "VIX", "date": "2026-04-22", "impact": "low-volatility"}
+    },
+    {
+      "text": "BOJ 추가 금리 인상 시사 (4월 회의 의사록), 엔강세 → 캐리 트레이드 청산 우려",
+      "metadata": {"event_type": "BOJ", "date": "2026-04-25", "impact": "bearish-risk-asset"}
+    },
+    {
+      "text": "2026-04 OPEC+ 감산 연장 합의, 유가 WTI 90 USD 돌파. 인플레 재점화 우려",
+      "metadata": {"event_type": "OPEC", "date": "2026-04-04", "impact": "bearish-bonds"}
+    }
+  ]
+}

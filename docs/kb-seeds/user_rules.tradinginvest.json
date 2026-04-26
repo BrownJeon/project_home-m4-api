@@ -1,0 +1,26 @@
+{
+  "collection": "user_rules.tradinginvest",
+  "model": "nomic-embed-text",
+  "items": [
+    {
+      "text": "FOMC 발표 24시간 전후로는 신규 진입 금지. 기존 포지션은 손절·익절 가능",
+      "metadata": {"user": "brownjeon", "type": "rule", "priority": "high"}
+    },
+    {
+      "text": "단일 포지션 최대 비중은 총 자본의 5%를 넘지 않는다 (BTC·ETH 제외, 알트코인은 3%)",
+      "metadata": {"user": "brownjeon", "type": "risk-limit", "priority": "high"}
+    },
+    {
+      "text": "손절선은 진입가 -3% (스윙) / -1% (스캘핑). 손절선 도달 시 망설임 없이 청산",
+      "metadata": {"user": "brownjeon", "type": "stop-loss", "priority": "high"}
+    },
+    {
+      "text": "회피 종목: DOGE, SHIB 등 밈코인은 시그널 발생해도 분석가에서 skip 판정",
+      "metadata": {"user": "brownjeon", "type": "blacklist", "priority": "medium"}
+    },
+    {
+      "text": "주말(토·일) UTC 시각 동안 신규 매수 진입 금지. 변동성 높고 청산 유동성 부족",
+      "metadata": {"user": "brownjeon", "type": "rule", "priority": "medium"}
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "collection": "signals.tradinginvest",
+  "model": "nomic-embed-text",
+  "items": [
+    {
+      "text": "BTC 매수 시그널, 전략=RSI-divergence, RSI=28(과매도), 종가 50000 USDT, 결과: 24h +2.1% (체결)",
+      "metadata": {"symbol": "BTC", "side": "buy", "strategy": "rsi-divergence", "pnl": 0.021, "date": "2026-03-12", "executed": true}
+    },
+    {
+      "text": "ETH 매도 시그널, 전략=MA-cross, 50/200 데드크로스, 종가 3200 USDT, 결과: 24h -1.4% (skip 결정 적중)",
+      "metadata": {"symbol": "ETH", "side": "sell", "strategy": "ma-cross", "pnl": null, "date": "2026-03-15", "executed": false}
+    },
+    {
+      "text": "BTC 매수 시그널, 전략=breakout, 1d 볼린저 상단 돌파, 종가 52000 USDT, 결과: 24h +3.8% (체결)",
+      "metadata": {"symbol": "BTC", "side": "buy", "strategy": "breakout", "pnl": 0.038, "date": "2026-03-20", "executed": true}
+    },
+    {
+      "text": "SOL 매수 시그널, 전략=rsi-divergence, RSI=22, 종가 145 USDT, 결과: 24h -2.5% (체결, 손절)",
+      "metadata": {"symbol": "SOL", "side": "buy", "strategy": "rsi-divergence", "pnl": -0.025, "date": "2026-03-22", "executed": true}
+    },
+    {
+      "text": "BTC 매도 시그널, 전략=resistance-rejection, 종가 53000 USDT 직전 저항선 거부, 결과: 24h -2.0% (체결, 익절)",
+      "metadata": {"symbol": "BTC", "side": "sell", "strategy": "resistance-rejection", "pnl": 0.020, "date": "2026-03-28", "executed": true}
+    }
+  ]
+}

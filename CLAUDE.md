@@ -1,0 +1,66 @@
+# home-m4-api
+
+홈서버(Mac mini M4) 위에서 동작하는 **공용 AI API 게이트웨이**. Ollama(LLM) 위에 인증·rate limit·표준 라우팅을 얹어 워크스페이스 내 모든 프로젝트가 단일 엔드포인트로 호출.
+
+## 정체성 한 줄
+"각 프로젝트가 Ollama를 직접 부르지 말고, **이 게이트웨이를 통해서만** LLM·임베딩·도메인 분석을 호출한다."
+
+## 의존 인프라 (M4)
+| 컴포넌트 | 위치 | 비고 |
+|---|---|---|
+| Ollama | `:11434` | `OLLAMA_HOST=0.0.0.0:11434` 영속, `nomic-embed-text` 모델 필수(KB) |
+| Redis | `:6379` | RDB persist 활성, 키·rate limit·usage·KB 메타 영속 |
+| Qdrant | `:6333` | docker compose, `restart: unless-stopped` → 부팅 자동 복귀, 볼륨 `~/services/qdrant_storage` |
+| 본 서비스 | `:8000` | launchd `com.miraclepenguin.ai-api` |
+
+## 기동
+```bash
+# 개발
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# 운영 (launchd 자동)
+launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+```
+
+## 코드 영역 규약 (팀원별 충돌 방지)
+
+| 영역 | 담당 에이전트 | 경로 |
+|---|---|---|
+| 사양·통합·README·로컬 LLM 문서·인프라 compose | leader (Sonnet) | `app/main.py`, `app/config.py`, `app/routes/health.py`, `README.md`, `docs/local-llm.md`, `docker-compose.yml` |
+| 라우트·스토어·인증·Ollama·KB | developer (Opus) | `app/routes/*` (단 prompts 제외), `app/store.py`, `app/auth.py`, `app/ratelimit.py`, `app/ollama_client.py`, `app/cache.py`, `app/kb.py` |
+| 도메인 프롬프트·KB 시드 | prompt-engineer (Opus) | `app/prompts/*`, `tests/test_prompts/*`, `docs/kb-seeds/*` |
+| 테스트·정적분석 | tester (Haiku) | `tests/*`, `pytest.ini`/`pyproject.toml`, `requirements-dev.txt` |
+
+## 신규 분석 라우트 추가 절차
+1. **prompt-engineer**: `app/prompts/<domain>.py` 작성 — `system_prompt`, `build_user_prompt(...)`, `output_schema`(옵션)
+2. **prompt-engineer**: `tests/test_prompts/test_<domain>.py` 스냅샷·스키마 검증
+3. **leader**: 라우트 사양 정리 → developer 인계
+4. **developer**: `app/routes/analyze.py` 에 Pydantic Request 모델 + 핸들러 추가, `_extract_json` 재사용
+5. **tester**: 통합 테스트 + 회귀 검증
+
+## 키 발급
+```bash
+ADMIN_TOKEN=<.env에서_복사>
+curl -sX POST http://192.168.219.163:8000/admin/keys \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" -H "Content-Type: application/json" \
+  -d '{"project": "<프로젝트명>"}'
+# 응답의 key는 한 번만 노출 — 즉시 클라이언트 .env에 저장
+```
+
+## 참조 문서
+- **로컬 LLM 동작·구현 패턴** → 모든 LLM 관련 작업은 [docs/local-llm.md](docs/local-llm.md) 를 단일 출처로 참조
+- 셋업 절차·운영 메모 → [README.md](README.md)
+- 워크스페이스 팀 협업 규약 → `../docs/agent-teams-guide.md`, `../docs/create-subagent-role..md`
+
+## 현재 미해결
+- M4 위에서 launchd 등록·부팅 검증 미완료 (계획 B-1)
+- M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)
+- KB 권한 분리(키별 collection scope) 미구현 — 1차는 모든 키 모든 collection 접근 (B-7 위험·미해결)
+- 클라이언트(tradinginvest/stockinvest) 연동 미시작 (B-4) — `ai-client.ts` 에 KB 함수 추가 필요
+- prompt-engineer 회귀 테스트 미작성 (D 옵션)
+- 운영 보강(`/metrics`, 구조화 로깅, nginx+Authelia) 미진행 (B-5)
+
+## 완료
+- B-2 캐시 (`app/cache.py`) — embed 라우트만 적용. `RESPONSE_CACHE_TTL=0` 기본 OFF, >0 이면 sha256 키로 적중. chat/generate/analyze는 비결정적이라 의도적으로 캐시 비대상
+- B-3 테스트 인프라 + 25건 통과 (auth/ratelimit/admin/analyze/cache/health)
+- B-7 Phase 1 KB/RAG — Qdrant + nomic-embed-text + `/v1/kb/*` 7개 라우트, `app/kb.py`/`app/routes/kb.py`, `docker-compose.yml` 자동 기동, `/health/deep` qdrant_ok, `docs/local-llm.md §9`, `docs/kb-seeds/*.json` 시드 4종. 회귀 테스트 12건 추가 → 총 37건 통과
