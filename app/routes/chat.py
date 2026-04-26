@@ -5,8 +5,23 @@ from pydantic import BaseModel, Field
 
 from .. import ollama_client
 from ..auth import require_api_key
+from ..config import get_settings
+from ..prompts.analyst_chat import SYSTEM_PROMPT
 
 router = APIRouter()
+
+
+def inject_system_prompt(messages: list[dict]) -> list[dict]:
+    """messages 앞에 analyst_chat SYSTEM_PROMPT 를 prepend 한다.
+
+    규칙:
+    - messages 가 비었거나 첫 메시지 role != "system" → prepend
+    - 첫 메시지 role == "system" 이면 클라이언트가 직접 지정한 것이므로 그대로 통과
+      (후방 호환 — StockInvest 가 자체 system 메시지를 보낼 경우 덮어쓰기 금지)
+    """
+    if not messages or messages[0].get("role") != "system":
+        return [{"role": "system", "content": SYSTEM_PROMPT}] + messages
+    return messages
 
 
 class ChatMessage(BaseModel):
@@ -22,8 +37,11 @@ class ChatRequest(BaseModel):
 
 @router.post("/v1/chat")
 async def chat(req: ChatRequest, _key=Depends(require_api_key)):
+    messages = [m.model_dump() for m in req.messages]
+    if get_settings().chat_system_prompt_injection:
+        messages = inject_system_prompt(messages)
     res = await ollama_client.chat(
-        messages=[m.model_dump() for m in req.messages],
+        messages=messages,
         model=req.model,
         options=req.options,
     )

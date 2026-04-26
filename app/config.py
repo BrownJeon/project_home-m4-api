@@ -30,6 +30,10 @@ class Settings(BaseSettings):
 
     response_cache_ttl: int = 0
 
+    # Phase 1: /v1/chat 시스템 프롬프트 자동 주입 (spec §9.2 롤백 대비).
+    # False 로 설정하면 inject_system_prompt 가 no-op → 즉시 롤백 가능.
+    chat_system_prompt_injection: bool = True
+
 
 @lru_cache
 def get_settings() -> Settings:
