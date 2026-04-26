@@ -19,7 +19,10 @@ class Settings(BaseSettings):
 
     # Qdrant — Knowledge Base 벡터 DB. docker-compose 의 host port와 일치.
     qdrant_url: str = "http://localhost:6333"
-    kb_default_embed_model: str = "nomic-embed-text"
+    # KB 기본 임베딩 모델 — 한국어 RAG 우수(다국어), 1024차원, 1.2GB.
+    # 영어 전용 컬렉션은 생성 시 model="nomic-embed-text" 명시 (가볍고 빠름).
+    # 정책: 컬렉션별 모델은 영구 고정. 변경 시 신규 컬렉션 + 재인덱싱 필수.
+    kb_default_embed_model: str = "bge-m3"
     kb_default_top_k: int = 5
 
     default_rate_limit_per_min: int = 60

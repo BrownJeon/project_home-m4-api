@@ -29,8 +29,8 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | POST | `/v1/chat` | multi-turn chat |
 | POST | `/v1/generate` | 단발 generate |
 | POST | `/v1/embed` | 임베딩 |
-| POST | `/v1/analyze/trading-signal` | 시그널 평가(JSON 강제) |
-| POST | `/v1/analyze/news-sentiment` | 뉴스 감성 |
+| POST | `/v1/analyze/trading-signal` | 시그널 평가(JSON 강제). `kb_collections` 지정 시 KB 자동 주입 |
+| POST | `/v1/analyze/news-sentiment` | 뉴스 감성. `kb_collections` 지정 시 KB 자동 주입 |
 | POST | `/v1/kb/collections` | KB 컬렉션 생성 (X-Admin-Token, 모델 영구 고정) |
 | GET | `/v1/kb/collections` | 컬렉션 목록 |
 | DELETE | `/v1/kb/collections/{name}` | 컬렉션 삭제 (X-Admin-Token) |
@@ -244,3 +244,5 @@ export const ai = {
 | 2026-04-26 | 초기 골격 — chat/embed/analyze/admin 라우트 + Redis 인증·rate limit |
 | 2026-04-26 | B-2 응답 캐시(`app/cache.py`, embed 적용), B-3 테스트 인프라(25건) |
 | 2026-04-26 | B-7 KB/RAG Phase 1 — Qdrant + nomic-embed-text + `/v1/kb/*` 라우트 (37건 통과). docker-compose.yml 자동 기동 |
+| 2026-04-26 | B-7 한국어 KB 모델 교체 — default `nomic-embed-text` → `bge-m3` (한국어 검색 collapse 해결, 1024차원) |
+| 2026-04-26 | B-7 Phase 2 — `/v1/analyze/*` 에 `kb_collections` 자동 주입 (41건 통과) |

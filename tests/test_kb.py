@@ -31,7 +31,7 @@ def test_create_collection_cycle(client, admin_token, respx_mock_embeddings):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["name"] == "signals.test"
-    assert body["model"] == "nomic-embed-text"
+    assert body["model"] == "bge-m3"
     assert body["dim"] == 4  # mock 임베딩이 4차원
     assert "created_at" in body
 
@@ -154,7 +154,7 @@ def test_collection_stats(client, admin_token, issued_key, respx_mock_embeddings
     body = r.json()
     assert body["name"] == "signals.test"
     assert body["dim"] == 4
-    assert body["model"] == "nomic-embed-text"
+    assert body["model"] == "bge-m3"
     # points_count 는 Qdrant 구현에 따라 None 가능 — 존재만 확인
     assert "points_count" in body
 

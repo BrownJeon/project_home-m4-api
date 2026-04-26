@@ -25,21 +25,40 @@
 
 ## 2. 모델 매트릭스
 
-> **B-1(M4 실기동) 후 prompt-engineer가 실측 채울 것.** 아래는 초기 권장값.
+### 2.1 Chat / Generate 모델
 
 | 모델 | 파라미터 | 용도 | 메모리(추정) | 컨텍스트 | JSON 안정성 | 평균 지연(M4) |
 |---|---|---|---|---|---|---|
 | `llama3:8b` | 8B | 기본 chat/generate, 빠른 분석 | ~5GB | 8K | 보통 | TBD |
 | `llama3.3` | 70B | 복잡한 추론, 시그널 평가 | ~40GB | 128K | 양호 | TBD |
 | `qwen2:7b` | 7B | 한국어 강함 | ~4GB | 32K | 양호 | TBD |
-| `nomic-embed-text` | - | 임베딩 (`/v1/embed`) | ~0.3GB | - | - | TBD |
 
-기본값은 `app/config.py` 의 `OLLAMA_DEFAULT_CHAT_MODEL` / `OLLAMA_DEFAULT_EMBED_MODEL` 로 제어. 호출 시 `model` 파라미터로 override 가능.
+### 2.2 임베딩 모델 (KB / `/v1/embed`)
+
+| 모델 | 차원 | 크기 | 한국어 | 속도(M4 실측) | 권장 용도 |
+|---|---|---|---|---|---|
+| **`bge-m3`** ⭐ default | 1024 | 1.2GB | ✅ **검증됨** (2026-04-26) | cold ~5s / warm 빠름 | 한국어 KB, 다국어 혼합 |
+| `nomic-embed-text` | 768 | 274MB | ❌ 약함 | 빠름 | 영어 전용 KB |
+| `mxbai-embed-large` | 1024 | 670MB | ❌ 약함 | 보통 | 영어 최상급 |
+| `snowflake-arctic-embed2` | 1024 | 1.2GB | ✅ 양호 | 보통 | 100개+ 다국어 필요 시 |
+| `paraphrase-multilingual` | 768 | 278MB | ✅ 보통 | 빠름 | 메모리 제약 시 (품질 ↓) |
+| `llama3:8b` (chat 재활용) | 4096 | 4.7GB | ⚠️ 보통 | 매우 느림 | 비추천 (Qdrant 부하 4배) |
+
+**임베딩 모델 검증 결과 (2026-04-26 M4 실측)**:
+
+| 모델 | 동일 시드 + 질의 "비트코인 RSI 과매도 매수" | 결과 |
+|---|---|---|
+| `nomic-embed-text` | hits[0]=AAPL(1.0), hits[1]=ETH(0.73), hits[2]=BTC(0.69) | ❌ 한국어 collapse |
+| `bge-m3` | hits[0]=BTC(0.69), hits[1]=ETH(0.55), hits[2]=AAPL(0.37) | ✅ 정상, 1-2위 score 차 0.14 |
+
+→ `bge-m3` 로 default 변경 확정 (`app/config.py:kb_default_embed_model`). 영어 컬렉션은 생성 시 `model="nomic-embed-text"` 명시해 가벼운 모델 선택 가능.
+
+기본값은 `app/config.py` 의 `OLLAMA_DEFAULT_CHAT_MODEL` / `KB_DEFAULT_EMBED_MODEL` 로 제어. 컬렉션 생성 시 `model` 파라미터로 override 가능 (단 컬렉션별 모델은 영구 고정).
 
 **모델 추가 절차** (prompt-engineer 주관):
 1. M4에서 `ollama pull <model>` → 디스크·메모리 사용 확인
-2. 동일 입력 5회 호출 → JSON 위반율, 지연 측정
-3. 본 표에 행 추가
+2. 한국어 KB 검증: signals.test 컬렉션 생성 + `docs/kb-seeds/signals.tradinginvest.json` upsert + "비트코인 RSI 과매도 매수" search → BTC가 hits[0] + score 차이 ≥ 0.05 면 통과
+3. 본 표에 행 추가 (실측 메모리·속도)
 4. 사용처(라우트 또는 클라이언트)에 권장값 반영
 
 ---
@@ -232,23 +251,29 @@ time curl -s ...
 
 ### 9.1 인프라
 - **벡터 DB**: Qdrant (`docker-compose.yml`, `restart: unless-stopped` → M4 부팅 시 자동 복귀)
-- **임베딩 모델**: `nomic-embed-text` (Ollama 공식, 768차원, 결정적)
+- **임베딩 모델 default**: `bge-m3` (다국어, 1024차원, 한국어 RAG 표준)
+  - 영어 전용 컬렉션은 생성 시 `model="nomic-embed-text"` 명시 (가볍고 빠름)
 - **메타데이터 저장소**: Redis (`kbcoll:<name>` 해시) — Qdrant 자체에 collection-level 메타가 약해 보강
 
 ### 9.2 컬렉션 명명 규약
 형식: `<domain>.<project>` (예: `signals.tradinginvest`, `fundamentals.stockinvest`, `macro` 글로벌)
 
-| 도메인 | 용도 | 텍스트 직렬화 예 | metadata 권장 |
-|---|---|---|---|
-| `signals.<project>` | 과거 시그널 + 결과(P&L) | "BTC 매수, RSI=30, 결과: +2% 24h" | `{symbol, side, strategy, pnl, date}` |
-| `fundamentals.<project>` | 종목 fundamentals / 공시 / 뉴스 | "삼성전자 Q1 매출 71조, YoY +12%" | `{ticker, date, source, type}` |
-| `user_rules.<project>` | 사용자 전략·금기·노트 | "FOMC 24h 전후 신규 진입 금지" | `{user, type, priority}` |
-| `macro` | 거시 지표 (전 프로젝트 공통) | "2026-04 FOMC 0.25% 인상" | `{event_type, date, impact}` |
+| 도메인 | 용도 | 권장 모델 | 텍스트 직렬화 예 | metadata 권장 |
+|---|---|---|---|---|
+| `signals.<project>` | 과거 시그널 + 결과(P&L) | `bge-m3` | "BTC 매수, RSI=30, 결과: +2% 24h" | `{symbol, side, strategy, pnl, date}` |
+| `fundamentals.<project>` | 종목 fundamentals / 공시 / 뉴스 (한국어) | `bge-m3` | "삼성전자 Q1 매출 71조, YoY +12%" | `{ticker, date, source, type}` |
+| `user_rules.<project>` | 사용자 전략·금기·노트 (한국어) | `bge-m3` | "FOMC 24h 전후 신규 진입 금지" | `{user, type, priority}` |
+| `macro` | 거시 지표 (혼합 언어) | `bge-m3` | "2026-04 FOMC 0.25% 인상" | `{event_type, date, impact}` |
+| `english_news.<project>` (예시) | 영어 뉴스 아카이브 | `nomic-embed-text` | "Fed cuts rate by 25bps in March meeting" | `{source, date}` |
+
+**모델 선택 원칙**: 한국어 또는 한·영 혼합 → `bge-m3`. 영어 전용 → `nomic-embed-text` (가볍고 빠름).
 
 ### 9.3 모델 영구 고정 정책
 컬렉션 생성 시 임베딩 모델·차원이 영구 고정. 모델 교체 시 신규 컬렉션 생성 + 재인덱싱이 유일한 경로 — 다른 모델로 인덱싱한 벡터는 같은 의미 공간이 아니므로 섞으면 검색 품질 붕괴.
 
 ### 9.4 클라이언트 사용 흐름
+
+#### 수동 (Phase 1)
 ```
 1. (관리자 1회) POST /v1/kb/collections {name, model?}      # admin token 필요
 2. (앱) POST   /v1/kb/{collection}/upsert {items[]}          # 비동기로 KB 적재
@@ -256,7 +281,44 @@ time curl -s ...
 4. (앱) → 검색 결과 hits 를 prompt 의 context 에 주입 → /v1/analyze/* 호출
 ```
 
-Phase 2 (예정): 4단계가 게이트웨이 내부에서 자동 처리되도록 `/v1/analyze/*` 라우트에 `kb_collection` 파라미터 도입.
+#### 자동 주입 (Phase 2 — 2026-04-26 도입)
+```
+1·2단계는 동일.
+3·4단계 통합: /v1/analyze/* 호출 시 kb_collections 파라미터로 컬렉션 명시
+   → 게이트웨이가 자동으로 의미 검색 (query는 라우트별 자동 조합) → prompt KB 블록 주입
+   → 응답에 kb_used = [{collection, hit_count}] 부가
+```
+
+자동 검색 query 조합:
+| 라우트 | query 조합 |
+|---|---|
+| `/v1/analyze/trading-signal` | `f"{symbol} {side} {strategy} {indicators}"` |
+| `/v1/analyze/news-sentiment` | `f"{title} {body[:200]}"` |
+
+예시 (signals + user_rules 동시 참조):
+```bash
+curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
+  -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{
+    "symbol":"BTC", "side":"buy", "strategy":"rsi-divergence",
+    "price":"50000", "indicators":"RSI=28",
+    "kb_collections":["signals.tradinginvest","user_rules.tradinginvest"],
+    "kb_top_k": 3
+  }'
+```
+
+응답:
+```json
+{
+  "decision": {...},
+  "kb_used": [
+    {"collection": "signals.tradinginvest", "hit_count": 3},
+    {"collection": "user_rules.tradinginvest", "hit_count": 2}
+  ]
+}
+```
+
+존재하지 않는 컬렉션은 `{"hit_count":0,"error":"not_found"}` 로 표시되고 분석은 그대로 진행 — KB 장애가 분석을 막지 않음.
 
 ### 9.5 검색 품질 검증 체크리스트
 - [ ] top-k=5 결과의 1순위가 query와 의미적으로 명확히 관련 있는가
@@ -288,3 +350,5 @@ Phase 2 (예정): 4단계가 게이트웨이 내부에서 자동 처리되도록
 |---|---|
 | 2026-04-26 | 초기 작성 — 골격 단계 기준. §2 모델 매트릭스·§4.3 실패 카탈로그·§7 실측은 B-1 검증 후 채움 |
 | 2026-04-26 | §9 RAG 추가 (Qdrant + nomic-embed-text Phase 1) — 컬렉션 명명, 운영, 검증 체크리스트 |
+| 2026-04-26 | KB default 모델 `nomic-embed-text` → `bge-m3` 교체 (한국어 검색 collapse 검증으로 확인). §2.2 임베딩 모델 표·§9.1 인프라·§9.2 모델 선택 원칙 갱신 |
+| 2026-04-26 | B-7 Phase 2 KB 자동 주입 — `/v1/analyze/*` 에 `kb_collections`/`kb_top_k` 파라미터. §9.4 자동 주입 흐름 추가 |

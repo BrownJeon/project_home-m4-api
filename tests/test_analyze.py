@@ -124,3 +124,160 @@ def test_news_sentiment_route_returns_result(client, issued_key):
     body = r.json()
     assert body["result"] == fake
     assert body["duration_ms"] == 50
+
+
+# ---------- B-7 Phase 2 — KB 자동 주입 ----------
+
+def _create_signals_kb(client, admin_token):
+    return client.post(
+        "/v1/kb/collections",
+        headers={"X-Admin-Token": admin_token},
+        json={"name": "signals.test"},
+    )
+
+
+def test_trading_signal_without_kb_uses_no_block(client, issued_key, respx_mock_embeddings):
+    """kb_collections 미지정 → 프롬프트에 KB 블록 없음 + kb_used=[]."""
+    captured: dict = {}
+
+    def _chat_handler(request: httpx.Request) -> httpx.Response:
+        import json as _json
+        captured["body"] = _json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "model": "llama3",
+                "message": {"role": "assistant", "content": '{"decision":"skip","confidence":50,"reasoning":"no kb","warnings":[]}'},
+                "total_duration": 10_000_000,
+            },
+        )
+
+    respx_mock_embeddings.post("/api/chat").mock(side_effect=_chat_handler)
+
+    r = client.post(
+        "/v1/analyze/trading-signal",
+        headers={"X-API-Key": issued_key["key"]},
+        json={
+            "symbol": "BTC", "side": "buy", "strategy": "rsi",
+            "price": "50000", "indicators": "RSI=30",
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["kb_used"] == []
+    user_msg = captured["body"]["messages"][1]["content"]
+    assert "참고 지식" not in user_msg
+
+
+def test_trading_signal_with_kb_injects_context(client, admin_token, issued_key, respx_mock_embeddings):
+    """kb_collections 지정 → upsert된 항목이 prompt 에 주입되고 kb_used 채워짐."""
+    _create_signals_kb(client, admin_token)
+    headers = {"X-API-Key": issued_key["key"]}
+    client.post(
+        "/v1/kb/signals.test/upsert",
+        headers=headers,
+        json={"items": [
+            {"text": "BTC 매수 RSI=30, 결과 +2%", "metadata": {"symbol": "BTC"}},
+        ]},
+    )
+
+    captured: dict = {}
+
+    def _chat_handler(request: httpx.Request) -> httpx.Response:
+        import json as _json
+        captured["body"] = _json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "model": "llama3",
+                "message": {"role": "assistant", "content": '{"decision":"execute","confidence":80,"reasoning":"kb 적중","warnings":[]}'},
+                "total_duration": 20_000_000,
+            },
+        )
+
+    respx_mock_embeddings.post("/api/chat").mock(side_effect=_chat_handler)
+
+    r = client.post(
+        "/v1/analyze/trading-signal",
+        headers=headers,
+        json={
+            "symbol": "BTC", "side": "buy", "strategy": "rsi",
+            "price": "50000", "indicators": "RSI=30",
+            "kb_collections": ["signals.test"], "kb_top_k": 3,
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["kb_used"] == [{"collection": "signals.test", "hit_count": 1}]
+    user_msg = captured["body"]["messages"][1]["content"]
+    assert "참고 지식" in user_msg
+    assert "[signals.test]" in user_msg
+    assert "BTC 매수 RSI=30" in user_msg
+
+
+def test_kb_unknown_collection_does_not_break(client, issued_key, respx_mock_embeddings):
+    """존재하지 않는 컬렉션 지정해도 분석은 진행 + kb_used에 error 표시."""
+    respx_mock_embeddings.post("/api/chat").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "model": "llama3",
+                "message": {"role": "assistant", "content": '{"decision":"skip","confidence":40,"reasoning":"no data","warnings":[]}'},
+                "total_duration": 5_000_000,
+            },
+        )
+    )
+
+    r = client.post(
+        "/v1/analyze/trading-signal",
+        headers={"X-API-Key": issued_key["key"]},
+        json={
+            "symbol": "BTC", "side": "buy", "strategy": "rsi",
+            "price": "1", "indicators": "x",
+            "kb_collections": ["does-not-exist"],
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["kb_used"] == [
+        {"collection": "does-not-exist", "hit_count": 0, "error": "not_found"}
+    ]
+
+
+def test_news_sentiment_with_kb(client, admin_token, issued_key, respx_mock_embeddings):
+    _create_signals_kb(client, admin_token)
+    headers = {"X-API-Key": issued_key["key"]}
+    client.post(
+        "/v1/kb/signals.test/upsert",
+        headers=headers,
+        json={"items": [{"text": "비트코인 ETF 승인 사례 — 단기 호재"}]},
+    )
+
+    captured: dict = {}
+
+    def _chat_handler(request: httpx.Request) -> httpx.Response:
+        import json as _json
+        captured["body"] = _json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "model": "llama3",
+                "message": {"role": "assistant", "content": '{"sentiment":"bullish","score":0.7,"key_points":["ETF 승인"]}'},
+                "total_duration": 15_000_000,
+            },
+        )
+
+    respx_mock_embeddings.post("/api/chat").mock(side_effect=_chat_handler)
+
+    r = client.post(
+        "/v1/analyze/news-sentiment",
+        headers=headers,
+        json={
+            "title": "BTC ETF 승인", "body": "내용 생략", "source": "Reuters",
+            "kb_collections": ["signals.test"],
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["kb_used"] == [{"collection": "signals.test", "hit_count": 1}]
+    user_msg = captured["body"]["messages"][1]["content"]
+    assert "참고 지식" in user_msg

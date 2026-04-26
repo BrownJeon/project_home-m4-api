@@ -8,7 +8,7 @@
 ## 의존 인프라 (M4)
 | 컴포넌트 | 위치 | 비고 |
 |---|---|---|
-| Ollama | `:11434` | `OLLAMA_HOST=0.0.0.0:11434` 영속, `nomic-embed-text` 모델 필수(KB) |
+| Ollama | `:11434` | `OLLAMA_HOST=0.0.0.0:11434` 영속. KB 임베딩 = `bge-m3` (한국어 default), `nomic-embed-text` (영어 전용) |
 | Redis | `:6379` | RDB persist 활성, 키·rate limit·usage·KB 메타 영속 |
 | Qdrant | `:6333` | docker compose, `restart: unless-stopped` → 부팅 자동 복귀, 볼륨 `~/services/qdrant_storage` |
 | 본 서비스 | `:8000` | launchd `com.miraclepenguin.ai-api` |

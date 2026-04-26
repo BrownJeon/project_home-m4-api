@@ -19,16 +19,24 @@ USER_TEMPLATE = """\
 출처: {source}
 본문:
 {body}
-
+{kb_block}
 위 뉴스의 시장 영향을 평가하여 JSON 한 개로만 응답하세요.
 """
 
+KB_BLOCK_TEMPLATE = """
+=== 참고 지식 (KB 검색 결과) ===
+{kb_text}
+"""
 
-def build_messages(title: str, body: str, source: str = "") -> list[dict]:
+
+def build_messages(title: str, body: str, source: str = "", kb_text: str = "") -> list[dict]:
+    kb_block = KB_BLOCK_TEMPLATE.format(kb_text=kb_text) if kb_text else ""
     return [
         {"role": "system", "content": SYSTEM},
         {
             "role": "user",
-            "content": USER_TEMPLATE.format(title=title, source=source or "(미상)", body=body),
+            "content": USER_TEMPLATE.format(
+                title=title, source=source or "(미상)", body=body, kb_block=kb_block,
+            ),
         },
     ]

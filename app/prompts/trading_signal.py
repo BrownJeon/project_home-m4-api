@@ -27,8 +27,13 @@ USER_TEMPLATE = """\
 
 === 컨텍스트 ===
 {context}
-
+{kb_block}
 위 시그널을 평가해 JSON 한 개로만 응답하세요.
+"""
+
+KB_BLOCK_TEMPLATE = """
+=== 참고 지식 (KB 검색 결과) ===
+{kb_text}
 """
 
 
@@ -39,7 +44,9 @@ def build_messages(
     price: str,
     indicators: str,
     context: str = "",
+    kb_text: str = "",
 ) -> list[dict]:
+    kb_block = KB_BLOCK_TEMPLATE.format(kb_text=kb_text) if kb_text else ""
     return [
         {"role": "system", "content": SYSTEM},
         {
@@ -51,6 +58,7 @@ def build_messages(
                 price=price,
                 indicators=indicators,
                 context=context or "(추가 컨텍스트 없음)",
+                kb_block=kb_block,
             ),
         },
     ]
