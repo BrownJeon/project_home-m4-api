@@ -23,7 +23,13 @@ import pytest
 import respx
 
 from app.prompts.analyst_chat import SYSTEM_PROMPT
-from app.routes.chat import inject_system_prompt, inject_kb_context, _last_user_content, _gather_kb_context_for_chat
+from app.routes.chat import (
+    _gather_kb_context_for_chat,
+    _last_user_content,
+    _sanitize_json_tail,
+    inject_kb_context,
+    inject_system_prompt,
+)
 
 
 # ---------- inject_system_prompt 단위 테스트 ----------
@@ -413,3 +419,135 @@ async def test_gather_kb_context_max_chars_limits_output(monkeypatch):
     # 핵심: 두 번째 hit("짧은텍스트") 는 max_chars 초과로 포함되지 않아야 함
     assert "짧은텍스트" not in text
     assert used[0]["collection"] == "test_col"
+
+
+# ---------- Phase 3.5: _sanitize_json_tail 단위 테스트 ----------
+
+def test_sanitize_normal_json_unchanged():
+    """정상 JSON — 꼬리 없음 → 원문 그대로, changed=False."""
+    s = '{"a":1}'
+    out, changed = _sanitize_json_tail(s)
+    assert out == s
+    assert changed is False
+
+
+def test_sanitize_trims_note_tail():
+    """JSON 뒤에 'Note: foo' 가 붙은 회귀 케이스 — 닫는 } 이후 절단."""
+    s = '{"a":1}\n\nNote: foo'
+    out, changed = _sanitize_json_tail(s)
+    assert out == '{"a":1}'
+    assert changed is True
+
+
+def test_sanitize_codefence_not_sliced():
+    """코드펜스 ```json 으로 시작하면 첫 비공백이 '{' 가 아니라 미슬라이스."""
+    s = '```json\n{"a":1}\n```'
+    out, changed = _sanitize_json_tail(s)
+    assert out == s
+    assert changed is False
+
+
+def test_sanitize_brace_in_string_literal():
+    """문자열 리터럴 내부 '}' 는 카운트 제외 — JSON 끝까지 정확히 슬라이스."""
+    s = '{"reasoning":"f(x)={x|x>0}"}\n노이즈'
+    out, changed = _sanitize_json_tail(s)
+    assert out == '{"reasoning":"f(x)={x|x>0}"}'
+    assert changed is True
+
+
+def test_sanitize_escaped_quote_in_string():
+    """이스케이프된 따옴표 — 문자열 종료로 오인하지 않음."""
+    s = '{"reasoning":"\\"a\\""}\n노이즈'
+    out, changed = _sanitize_json_tail(s)
+    assert out == '{"reasoning":"\\"a\\""}'
+    assert changed is True
+
+
+def test_sanitize_invalid_json_unchanged():
+    """JSON 으로 시작하지 않으면 원문 유지 (changed=False)."""
+    s = "not json"
+    out, changed = _sanitize_json_tail(s)
+    assert out == s
+    assert changed is False
+
+
+def test_sanitize_empty_string():
+    """빈 문자열 — 변경 없음."""
+    out, changed = _sanitize_json_tail("")
+    assert out == ""
+    assert changed is False
+
+
+def test_sanitize_unmatched_brace_unchanged():
+    """매칭 실패(닫는 } 부재) — 원문 유지."""
+    s = '{"a":1'
+    out, changed = _sanitize_json_tail(s)
+    assert out == s
+    assert changed is False
+
+
+# ---------- Phase 3.5: /v1/chat 통합 — sanitize 동작 ----------
+
+def test_chat_sanitizes_json_tail_in_response(client, issued_key):
+    """ollama 응답 content 가 '{"a":1}\\n\\nNote: foo' 일 때 라우트 응답 content 가 '{"a":1}' 로 절단됨."""
+    with respx.mock(base_url="http://localhost:11434", assert_all_called=True) as m:
+        m.post("/api/chat").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "model": "llama3",
+                    "message": {"role": "assistant", "content": '{"a":1}\n\nNote: foo'},
+                    "eval_count": 5,
+                    "total_duration": 50_000_000,
+                },
+            )
+        )
+        r = client.post(
+            "/v1/chat",
+            headers={"X-API-Key": issued_key["key"]},
+            json={
+                "model": "llama3",
+                "messages": [{"role": "user", "content": "JSON 만 응답"}],
+            },
+        )
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["message"]["content"] == '{"a":1}'
+    # 응답 스키마 변경 금지 — _sanitized 플래그 노출 금지
+    assert "_sanitized" not in body
+    assert "_sanitized" not in body["message"]
+
+
+def test_chat_sanitize_disabled_when_env_off(client, issued_key, monkeypatch):
+    """CHAT_SANITIZE_JSON_TAIL=false → sanitize 미작동, 꼬리 보존."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("CHAT_SANITIZE_JSON_TAIL", "false")
+    get_settings.cache_clear()
+
+    with respx.mock(base_url="http://localhost:11434", assert_all_called=True) as m:
+        m.post("/api/chat").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "model": "llama3",
+                    "message": {"role": "assistant", "content": '{"a":1}\n\nNote: foo'},
+                    "eval_count": 5,
+                    "total_duration": 50_000_000,
+                },
+            )
+        )
+        r = client.post(
+            "/v1/chat",
+            headers={"X-API-Key": issued_key["key"]},
+            json={
+                "model": "llama3",
+                "messages": [{"role": "user", "content": "JSON 만 응답"}],
+            },
+        )
+
+    assert r.status_code == 200
+    body = r.json()
+    # OFF 이므로 원본 보존
+    assert body["message"]["content"] == '{"a":1}\n\nNote: foo'

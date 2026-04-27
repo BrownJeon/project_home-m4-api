@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # 모델 컨텍스트 길이의 약 70% 안전 한도에 대응.
     chat_kb_max_context_chars: int = 4000
 
+    # Phase 3.5: chat 응답 content 가 JSON 객체 ({...}) 로 시작하는 경우
+    # 매칭 닫는 중괄호 이후 꼬리(설명문 등) 자동 절단. 7B~8B 로컬 LLM 비결정성 방어.
+    # OFF 시 sanitize 우회 — 디버깅·롤백용. docs/local-llm.md spec §1.5 참조.
+    chat_sanitize_json_tail: bool = True
+
     @property
     def chat_kb_default_collections_list(self) -> list[str]:
         """chat_kb_default_collections 을 list[str] 로 반환. 빈 값 필터링."""

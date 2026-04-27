@@ -111,6 +111,61 @@ async def _gather_kb_context_for_chat(
     return "\n".join(parts), used
 
 
+def _sanitize_json_tail(content: str) -> tuple[str, bool]:
+    """JSON 객체로 시작하는 응답에서 매칭 닫는 중괄호 이후 꼬리를 절단.
+
+    7B~8B 로컬 LLM 이 JSON-only 응답에 "Note: ..." 같은 설명문을 덧붙이는 회귀 방어.
+    문자열 리터럴·이스케이프를 인식해 brace depth 를 정확히 추적하고,
+    실패 시 원문 보존 (changed=False) — 절대 데이터를 손상시키지 않는다.
+
+    반환: (sanitized, changed)
+    """
+    if not content:
+        return content, False
+
+    stripped = content.lstrip()
+    if not stripped or stripped[0] != "{":
+        return content, False
+
+    # lstrip 으로 잘린 leading whitespace 보존을 위해 원본 인덱스 기준으로 동작
+    start = content.index("{")
+    depth = 0
+    in_string = False
+    escape = False
+    end_idx = -1
+
+    for i in range(start, len(content)):
+        ch = content[i]
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end_idx = i
+                break
+
+    if end_idx < 0:
+        # 매칭 실패 — 비정상 JSON 으로 간주, 원문 유지
+        return content, False
+
+    tail = content[end_idx + 1 :]
+    if tail.strip() == "":
+        return content, False
+
+    return content[: end_idx + 1], True
+
+
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
     content: str
@@ -160,9 +215,24 @@ async def chat(req: ChatRequest, _key=Depends(require_api_key)):
         model=req.model,
         options=req.options,
     )
+
+    message = res.get("message", {})
+    if s.chat_sanitize_json_tail:
+        original = message.get("content", "")
+        sanitized, changed = _sanitize_json_tail(original)
+        if changed:
+            # 응답 스키마 보존: _sanitized 플래그 노출 금지, 로깅으로만 가시화
+            logger.info(
+                "chat.sanitize_json_tail trimmed=%d original_len=%d",
+                len(original) - len(sanitized),
+                len(original),
+            )
+            message = dict(message)
+            message["content"] = sanitized
+
     return {
         "model": res.get("model"),
-        "message": res.get("message", {}),
+        "message": message,
         "eval_count": res.get("eval_count"),
         "total_duration_ms": (res.get("total_duration") or 0) // 1_000_000,
         "kb_used": kb_used,
