@@ -165,3 +165,186 @@ def test_upload_conflict_with_overwrite(client, admin_token, dataset_dir):
     )
     assert r.status_code == 200, r.text
     assert r.json()["line_count"] == 2
+
+
+# -------------------------------------------------------------------------
+# Phase 2.1 — 안전장치 (B-7 검토 시 추가, 2026-04-27)
+# -------------------------------------------------------------------------
+
+def test_upload_too_large_returns_413(client, admin_token, dataset_dir, monkeypatch):
+    """파일 크기 한도 초과 시 413."""
+    monkeypatch.setenv("DATASET_MAX_SIZE_MB", "1")  # 1MB로 제한
+    get_settings.cache_clear()
+
+    filename = "trainset-2026-04-26.jsonl"
+    # 2MB짜리 valid JSONL (한 줄당 ~50 bytes × 50000줄)
+    line = b'{"instruction":"x","input":"","output":"{}"}\n'
+    content = line * 50000  # ~2.3MB
+
+    r = client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "application/octet-stream")},
+    )
+    assert r.status_code == 413, r.text
+    assert "한도" in r.json()["detail"]
+
+
+def test_upload_invalid_jsonl_returns_422(client, admin_token, dataset_dir):
+    """라인 중 invalid JSON 발견 시 422 + 라인 번호."""
+    filename = "trainset-2026-04-26.jsonl"
+    content = (
+        b'{"instruction":"valid","input":"","output":"{}"}\n'
+        b'this is not json\n'
+        b'{"instruction":"valid2","input":"","output":"{}"}\n'
+    )
+    r = client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "application/octet-stream")},
+    )
+    assert r.status_code == 422
+    assert "라인 2" in r.json()["detail"]
+
+
+def test_upload_empty_jsonl_returns_422(client, admin_token, dataset_dir):
+    """완전히 빈 / 공백만 있는 파일은 422."""
+    filename = "trainset-2026-04-26.jsonl"
+    content = b'\n\n   \n'
+    r = client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "application/octet-stream")},
+    )
+    assert r.status_code == 422
+    assert "유효한 라인이 없습니다" in r.json()["detail"]
+
+
+def test_upload_bad_content_type_returns_415(client, admin_token, dataset_dir):
+    """화이트리스트 외 content-type → 415."""
+    filename = "trainset-2026-04-26.jsonl"
+    content = b'{"instruction":"x","input":"","output":"{}"}\n'
+    r = client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "image/png")},  # 명백히 잘못된 type
+    )
+    assert r.status_code == 415, r.text
+    assert "content-type" in r.json()["detail"]
+
+
+def test_upload_atomic_write_no_partial_on_failure(client, admin_token, dataset_dir):
+    """invalid JSONL 거부 시 dest 파일 생성 안 됨 (atomic write 핵심)."""
+    filename = "trainset-2026-04-26.jsonl"
+    content = b'not json at all\n'
+    r = client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "application/octet-stream")},
+    )
+    assert r.status_code == 422
+    # dest_path 가 생기지 않아야 함
+    assert not (dataset_dir / filename).exists()
+    # 임시 파일도 정리됐는지
+    leftovers = [p.name for p in dataset_dir.iterdir() if p.name.startswith(".")]
+    assert leftovers == [], f"임시 파일 잔존: {leftovers}"
+
+
+# -------------------------------------------------------------------------
+# Phase 2.1 — list / get / delete 라우트
+# -------------------------------------------------------------------------
+
+def _seed(client, admin_token, filename: str, content: bytes = b'{"instruction":"x","input":"","output":"{}"}\n'):
+    return client.post(
+        "/v1/dataset/upload",
+        headers={"X-Admin-Token": admin_token},
+        files={"file": (filename, io.BytesIO(content), "application/octet-stream")},
+    )
+
+
+def test_list_datasets_empty(client, admin_token, dataset_dir):
+    r = client.get("/v1/dataset", headers={"X-Admin-Token": admin_token})
+    assert r.status_code == 200
+    assert r.json() == {"files": []}
+
+
+def test_list_datasets_returns_meta(client, admin_token, dataset_dir):
+    _seed(client, admin_token, "trainset-2026-04-26.jsonl")
+    _seed(client, admin_token, "trainset-2026-04-25.jsonl")
+
+    r = client.get("/v1/dataset", headers={"X-Admin-Token": admin_token})
+    assert r.status_code == 200
+    files = r.json()["files"]
+    assert len(files) == 2
+    names = sorted(f["filename"] for f in files)
+    assert names == ["trainset-2026-04-25.jsonl", "trainset-2026-04-26.jsonl"]
+    for f in files:
+        assert f["size_bytes"] > 0
+        assert "T" in f["modified_at"]  # ISO format
+
+
+def test_get_dataset_returns_meta(client, admin_token, dataset_dir):
+    _seed(client, admin_token, "trainset-2026-04-26.jsonl")
+    r = client.get(
+        "/v1/dataset/trainset-2026-04-26.jsonl",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["filename"] == "trainset-2026-04-26.jsonl"
+    assert body["line_count"] == 1
+    assert body["size_bytes"] > 0
+
+
+def test_get_dataset_404(client, admin_token, dataset_dir):
+    r = client.get(
+        "/v1/dataset/trainset-2026-04-26.jsonl",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 404
+
+
+def test_get_dataset_invalid_name_returns_422(client, admin_token, dataset_dir):
+    """경로 탐색 차단 — 정규식 위반은 422."""
+    r = client.get(
+        "/v1/dataset/..%2Fetc%2Fpasswd",
+        headers={"X-Admin-Token": admin_token},
+    )
+    # FastAPI 가 path traversal 을 자동 디코드하면 _validate_filename 에서 422
+    # 또는 라우터가 url match 안 되면 404. 어느쪽이든 200 아니어야 함
+    assert r.status_code in (404, 422)
+
+
+def test_delete_dataset(client, admin_token, dataset_dir):
+    _seed(client, admin_token, "trainset-2026-04-26.jsonl")
+    assert (dataset_dir / "trainset-2026-04-26.jsonl").exists()
+
+    r = client.delete(
+        "/v1/dataset/trainset-2026-04-26.jsonl",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 200
+    assert r.json()["deleted"] == "trainset-2026-04-26.jsonl"
+    assert not (dataset_dir / "trainset-2026-04-26.jsonl").exists()
+
+
+def test_delete_dataset_404(client, admin_token, dataset_dir):
+    r = client.delete(
+        "/v1/dataset/trainset-2026-04-26.jsonl",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 404
+
+
+def test_dataset_routes_require_admin(client, issued_key, dataset_dir):
+    """list / get / delete 모두 X-API-Key 로는 접근 불가 (admin only)."""
+    headers = {"X-API-Key": issued_key["key"]}
+
+    r1 = client.get("/v1/dataset", headers=headers)
+    assert r1.status_code == 403
+
+    r2 = client.get("/v1/dataset/trainset-2026-04-26.jsonl", headers=headers)
+    assert r2.status_code == 403
+
+    r3 = client.delete("/v1/dataset/trainset-2026-04-26.jsonl", headers=headers)
+    assert r3.status_code == 403

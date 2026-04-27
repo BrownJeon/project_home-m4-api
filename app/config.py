@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     # launchd plist WorkingDirectory 와 일치하도록 상대경로 기본값 사용.
     # docs/local-llm.md §10 참조.
     dataset_dir: str = "./data/trainset"
+    # Phase 2.1: Dataset 업로드 안전장치 (B-7 검토 시 추가).
+    # 한 파일당 최대 크기 (MB). 초과 시 413. 디스크 고갈 방어.
+    dataset_max_size_mb: int = 50
+    # 업로드 허용 content-type 화이트리스트. 빈 문자열은 검증 우회.
+    # multipart 업로드는 보통 application/octet-stream 또는 text/plain 으로 옴.
+    dataset_allowed_content_types: str = "application/jsonl,application/x-ndjson,application/octet-stream,text/plain,text/x-ndjson,"
+
+    @property
+    def dataset_allowed_content_types_set(self) -> set[str]:
+        """dataset_allowed_content_types 콤마 구분 → set. 빈 항목 허용 (헤더 없음 케이스)."""
+        return {t.strip() for t in self.dataset_allowed_content_types.split(",")}
 
     # Phase 3: /v1/chat RAG 자동 주입 설정 — docs/local-llm.md §11 참조.
     # chat_kb_auto_augment: true 일 때 kb_collections 미지정 요청에 대해
