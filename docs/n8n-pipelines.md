@@ -157,6 +157,17 @@ return [{ json: { collection, item } }];
 
 > n8n의 `Split In Batches` 노드로 모든 섹션을 한 번에 묶어 보내면 1 페이지 = 1 HTTP 호출 (효율적). 위 예는 섹션별 호출.
 
+#### `ingested_at` (서버 자동 주입)
+
+`metadata.ingested_at` (UTC ISO8601) 은 home-m4-api 서버가 upsert 호출 시 자동으로 주입합니다. **n8n 측에서 별도 설정 불필요**.
+
+- 신규 적재: 서버의 현재 UTC 시각이 들어감 → "오늘 21시에 미국시장 데이터 유입됐는지" 같은 시간대별 추적 가능.
+- 재upsert: 동일 text는 같은 point ID(sha256)로 갱신되므로 `ingested_at`도 갱신됨 → "최근 갱신 시각" 의미.
+- 백필 시나리오 (과거 데이터 일괄 적재): 클라이언트가 `metadata.ingested_at`을 명시하면 서버가 그 값을 존중합니다.
+  ```json
+  { "items": [{"text": "...", "metadata": {"ingested_at": "2026-01-15T09:00:00+00:00", "date": "2026-01-15"}}] }
+  ```
+
 #### Notion: 페이지 indexed_at 업데이트
 
 - `indexed_at` 속성 (date type) 을 현재 시각으로 set

@@ -98,6 +98,34 @@ def test_upsert_and_search_cycle(client, admin_token, issued_key, respx_mock_emb
     # 결정적 mock 임베딩이라 동일 텍스트 = 동일 벡터 → 자기 자신이 1순위
     assert hits[0]["text"] == "BTC 매수 RSI=30"
     assert hits[0]["score"] >= hits[1]["score"]
+    # 서버가 ingested_at을 자동 주입했는지 검증 (UTC ISO8601)
+    from datetime import datetime
+    for hit in hits:
+        assert "ingested_at" in hit["metadata"], f"server must inject ingested_at: {hit['metadata']}"
+        datetime.fromisoformat(hit["metadata"]["ingested_at"].replace("Z", "+00:00"))
+
+
+def test_upsert_preserves_client_ingested_at(client, admin_token, issued_key, respx_mock_embeddings):
+    """클라이언트가 ingested_at을 명시한 경우 서버는 덮어쓰지 않는다 (백필 시나리오)."""
+    _create_signals(client, admin_token)
+    headers = {"X-API-Key": issued_key["key"]}
+    explicit = "2026-01-01T00:00:00+00:00"
+    r = client.post(
+        "/v1/kb/signals.test/upsert",
+        headers=headers,
+        json={"items": [{"text": "백필 항목", "metadata": {"ingested_at": explicit, "source": "backfill"}}]},
+    )
+    assert r.status_code == 200, r.text
+
+    r = client.post(
+        "/v1/kb/signals.test/search",
+        headers=headers,
+        json={"query": "백필 항목", "top_k": 1},
+    )
+    assert r.status_code == 200
+    hit = r.json()["hits"][0]
+    assert hit["metadata"]["ingested_at"] == explicit
+    assert hit["metadata"]["source"] == "backfill"
 
 
 def test_upsert_to_unknown_collection_404(client, issued_key, respx_mock_embeddings):
