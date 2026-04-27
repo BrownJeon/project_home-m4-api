@@ -1,0 +1,18 @@
+# LoRA Fine-tune 전용 의존성 — 운영 venv 와 분리해서 설치
+#
+# 설치 방법 (M4 에서 실행):
+#   python -m venv .venv-finetune
+#   source .venv-finetune/bin/activate
+#   pip install -r requirements-finetune.txt
+#
+# 주의: 운영 requirements.txt 에 추가하지 말 것 (M4 메모리 절약)
+# M4 는 MPS(Metal) GPU 사용. CUDA 관련 패키지 불필요.
+
+peft>=0.13.0
+transformers>=4.47.0
+trl>=0.12.0
+accelerate>=1.0.0
+datasets>=3.0.0
+
+# optional: CUDA 환경에서만 필요 (M4/MPS 에서는 불필요)
+# bitsandbytes>=0.44.0

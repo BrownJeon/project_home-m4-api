@@ -1,0 +1,4 @@
+# 학습 데이터셋 저장 디렉토리
+# M4 운영 시 실제 위치: ~/services/home-m4-api/data/trainset/
+# JSONL 파일 패턴: trainset-YYYY-MM-DD.jsonl
+# POST /v1/dataset/upload (X-Admin-Token) 으로 업로드

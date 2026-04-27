@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routes import admin, analyze, chat, embed, health, kb
+from .routes import admin, analyze, chat, dataset, embed, health, kb
 
 
 def create_app() -> FastAPI:
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(embed.router, tags=["embed"])
     app.include_router(analyze.router, tags=["analyze"])
     app.include_router(kb.router, tags=["kb"])
+    app.include_router(dataset.router, tags=["dataset"])
     app.include_router(admin.router, tags=["admin"])
 
     @app.get("/")
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
                 "POST   /v1/kb/{collection}/search",
                 "DELETE /v1/kb/{collection}/items/{point_id}",
                 "GET    /v1/kb/{collection}/stats",
+                "POST   /v1/dataset/upload (X-Admin-Token)",
                 "POST   /admin/keys (X-Admin-Token)",
                 "GET    /admin/keys",
                 "DELETE /admin/keys/{key}",

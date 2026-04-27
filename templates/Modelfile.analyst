@@ -1,0 +1,18 @@
+# Ollama Modelfile 템플릿 — analyst-vN
+#
+# 용도: LoRA 어댑터를 Ollama 모델로 등록할 때 사용.
+#       SYSTEM 섹션은 빌드 타임에 scripts/build_modelfile.py 가 SYSTEM_PROMPT 를 인라인으로 주입.
+#
+# 빌드 절차:
+#   python scripts/build_modelfile.py > Modelfile
+#   ollama create analyst-v1 -f Modelfile
+#
+# 변경 시 docs/local-llm.md §10 "Modelfile 빌드 절차" 동기화 필요.
+#
+# spec 참조: docs/llm-knowledge-base-spec.md §5 Step 2-4
+# -------------------------------------------------------------------------
+
+FROM {{BASE_MODEL}}
+ADAPTER {{ADAPTER_PATH}}
+PARAMETER temperature 0.3
+SYSTEM """{{SYSTEM_PROMPT}}"""

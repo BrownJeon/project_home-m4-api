@@ -353,6 +353,217 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 
 ---
 
+## 10. Phase 2 Fine-tune 인프라
+
+### 10.1 학습 데이터셋 수신 디렉토리
+
+M4 운영 기준 실제 경로: `~/services/home-m4-api/data/trainset/`
+
+launchd plist `WorkingDirectory` 가 `~/services/home-m4-api` 이므로 상대경로 `./data/trainset` 과 일치.
+환경변수 `DATASET_DIR` 로 재정의 가능 (`.env`).
+
+```
+data/
+└── trainset/
+    ├── trainset-2026-04-26.jsonl   # StockInvest export 일별 파일
+    └── trainset-2026-04-27.jsonl
+```
+
+파일명 규칙: `trainset-YYYY-MM-DD.jsonl` 고정 (다른 이름은 업로드 API가 거부).
+
+### 10.2 POST /v1/dataset/upload
+
+StockInvest export 파이프라인이 JSONL 파일을 HTTP 로 전송할 때 사용 (Option B).
+scp 방식(Option A)과 선택적으로 사용 가능.
+
+```bash
+# StockInvest 측 cron 예시
+curl -X POST https://m4api.internal:8000/v1/dataset/upload \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  -F "file=@/tmp/trainset-$(date +%F).jsonl" \
+  -o - | jq .
+# {"ok":true,"filename":"trainset-YYYY-MM-DD.jsonl","size_bytes":...,"line_count":...}
+
+# 덮어쓰기
+curl ... "?overwrite=true"
+```
+
+인증: X-Admin-Token 필수. 일반 X-API-Key 로 접근 시 403.
+
+### 10.3 모델 후보 평가
+
+M4 에서 모델 pull 후 실행:
+```bash
+ollama pull llama3:8b
+ollama pull qwen2.5:14b-instruct
+ollama pull glm-4-9b-chat
+
+cd ~/services/home-m4-api
+python jobs/eval_models.py
+# 결과: docs/model-eval/eval-YYYY-MM-DD.md
+```
+
+평가 항목: JSON 파싱 성공률 / 응답 키 정확도 / P50·P95 지연 / reasoning 길이 / EV 공식 언급률.
+샘플 5종 정의: `jobs/eval_samples.py`
+
+### 10.4 LoRA 학습 (데이터 도착 후)
+
+```bash
+# 별도 venv 생성 (운영 venv 와 분리)
+python -m venv .venv-finetune
+source .venv-finetune/bin/activate
+pip install -r requirements-finetune.txt
+
+python jobs/finetune.py \
+  --base_model Qwen/Qwen2.5-14B-Instruct \
+  --dataset "./data/trainset/trainset-*.jsonl" \
+  --output_dir /models/analyst-lora-v1 \
+  --lora_r 16 --lora_alpha 32 \
+  --epochs 3 --batch_size 4
+```
+
+학습 후 val_loss.csv 가 `output_dir` 에 생성됨.
+
+### 10.5 Modelfile 빌드 절차
+
+LoRA 어댑터를 Ollama 모델로 등록:
+```bash
+cd ~/services/home-m4-api
+
+# SYSTEM_PROMPT 인라인 주입 + Modelfile 생성
+python scripts/build_modelfile.py \
+  --base_model qwen2.5:14b \
+  --adapter /models/analyst-lora-v1 \
+  > Modelfile
+
+# Ollama 모델 등록
+ollama create analyst-v1 -f Modelfile
+
+# 확인
+ollama list | grep analyst
+```
+
+템플릿: `templates/Modelfile.analyst` (플레이스홀더: `{{BASE_MODEL}}`, `{{ADAPTER_PATH}}`, `{{SYSTEM_PROMPT}}`).
+
+---
+
+---
+
+## 11. Phase 3: /v1/chat RAG 주입
+
+> `docs/llm-knowledge-base-spec.md §5 Phase 3` 구현. `/v1/analyze/*` 의 KB 자동 주입 패턴을 `/v1/chat` 에 이식.
+
+### 11.1 동작 방식
+
+세 가지 케이스에 따라 RAG 주입 여부가 결정된다:
+
+| 케이스 | 조건 | 동작 |
+|---|---|---|
+| 명시 | 요청에 `kb_collections` 포함 | 해당 컬렉션으로 검색 + 주입 |
+| 자동 | `CHAT_KB_AUTO_AUGMENT=true` + `CHAT_KB_DEFAULT_COLLECTIONS` 설정 | 마지막 user 메시지를 query 로 default 컬렉션 검색 + 주입 |
+| 미주입 | 위 두 조건 모두 해당 없음 | Phase 1 SYSTEM_PROMPT 만 적용 (기존 동작 유지) |
+
+자동 augment 기본값은 `false` — 운영자가 명시적으로 켜야 활성화. 기존 StockInvest 클라이언트는 영향 없음.
+
+### 11.2 환경변수
+
+| 환경변수 | 기본값 | 설명 |
+|---|---|---|
+| `CHAT_KB_AUTO_AUGMENT` | `false` | `true` 로 설정 시 명시 미지정 요청에 default 컬렉션 자동 검색 |
+| `CHAT_KB_DEFAULT_COLLECTIONS` | `` (빈 문자열) | 자동 검색 대상 컬렉션 (콤마 구분). 예: `signals.stockinvest,news.macro` |
+| `CHAT_KB_MAX_CONTEXT_CHARS` | `4000` | 주입 컨텍스트 최대 문자 수 (≈ 토큰 1,500). 초과 시 score 상위 hits 우선 보존 |
+
+### 11.3 요청·응답 스키마 변경
+
+**추가 요청 필드** (기존 필드 무변경, 옵션):
+```json
+{
+  "model": "llama3",
+  "messages": [...],
+  "options": {"temperature": 0.3},
+  "kb_collections": ["signals.stockinvest", "news.macro"],
+  "kb_top_k": 3
+}
+```
+
+**추가 응답 필드** (`kb_used` — 빈 배열도 항상 포함):
+```json
+{
+  "model": "llama3",
+  "message": {"role": "assistant", "content": "..."},
+  "eval_count": 42,
+  "total_duration_ms": 1200,
+  "kb_used": [
+    {"collection": "signals.stockinvest", "hit_count": 3},
+    {"collection": "news.macro", "hit_count": 2}
+  ]
+}
+```
+
+존재하지 않는 컬렉션은 `{"collection": "...", "hit_count": 0, "error": "not_found"}` — 분석 차단 없음.
+
+### 11.4 컨텍스트 주입 위치
+
+KB 검색 결과는 system 메시지 content 끝에 `## 참고 컨텍스트` 섹션으로 append:
+
+```
+(기존 SYSTEM_PROMPT 내용)
+
+## 참고 컨텍스트
+[signals.stockinvest]
+- BTC 매수 RSI=28 EV+0.45% / 실제+1.20% / 적중
+- ETH 매수 RSI=31 EV+0.30% / 실제+0.50% / 적중
+[news.macro]
+- ## FOMC 0.25% 인상 결정...
+```
+
+### 11.5 토큰 한도 정책
+
+- `CHAT_KB_MAX_CONTEXT_CHARS=4000` (기본, ≈ 토큰 1,500)이 컨텍스트 총 문자 상한
+- 컬렉션별 hit 을 score 내림차순으로 누적하다가 상한 초과 직전에 중단
+- 첫 hit 이 이미 상한을 넘어도 포함 (최소 1건 보장)
+- 목표: 전체 프롬프트가 모델 컨텍스트 길이의 70% 이내 (8K 모델이면 ≈ 5,600 토큰 안전)
+
+### 11.6 호출 예시
+
+**명시 kb_collections 방식** (StockInvest 측이 직접 컬렉션 지정):
+```bash
+curl -sX POST http://192.168.219.163:8000/v1/chat \
+  -H "X-API-Key: $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llama3",
+    "messages": [
+      {"role": "user", "content": "[종목 005930] RSI=32 EMA20>EMA60 매수 평가해줘"}
+    ],
+    "options": {"temperature": 0.3},
+    "kb_collections": ["signals.stockinvest", "news.kr_market"],
+    "kb_top_k": 3
+  }'
+```
+
+**자동 augment 방식** (운영자가 서버 env 설정, 클라이언트 코드 무수정):
+```bash
+# .env 에 추가
+CHAT_KB_AUTO_AUGMENT=true
+CHAT_KB_DEFAULT_COLLECTIONS=signals.stockinvest,news.macro
+CHAT_KB_MAX_CONTEXT_CHARS=4000
+
+# StockInvest 기존 호출 그대로 — 서버에서 자동 주입
+curl -sX POST http://192.168.219.163:8000/v1/chat \
+  -H "X-API-Key: $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"llama3","messages":[{"role":"user","content":"..."}],"options":{"temperature":0.3}}'
+```
+
+### 11.7 롤백
+
+Phase 3 는 독립 롤백 가능:
+- `CHAT_KB_AUTO_AUGMENT=false` (기본) + 클라이언트가 `kb_collections` 안 보내면 RAG 미동작
+- 완전 제거하려면 `app/routes/chat.py` 의 KB 블록을 no-op 으로 변경 → 1개 조건문 비활성
+
+---
+
 ## 변경 이력
 
 | 날짜 | 변경 |
@@ -361,3 +572,5 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 | 2026-04-26 | §9 RAG 추가 (Qdrant + nomic-embed-text Phase 1) — 컬렉션 명명, 운영, 검증 체크리스트 |
 | 2026-04-26 | KB default 모델 `nomic-embed-text` → `bge-m3` 교체 (한국어 검색 collapse 검증으로 확인). §2.2 임베딩 모델 표·§9.1 인프라·§9.2 모델 선택 원칙 갱신 |
 | 2026-04-26 | B-7 Phase 2 KB 자동 주입 — `/v1/analyze/*` 에 `kb_collections`/`kb_top_k` 파라미터. §9.4 자동 주입 흐름 추가 |
+| 2026-04-27 | §10 Phase 2 Fine-tune 인프라 추가 — dataset 수신 디렉토리, POST /v1/dataset/upload, 모델 평가, LoRA 학습, Modelfile 빌드 절차 |
+| 2026-04-27 | §11 Phase 3 /v1/chat RAG 주입 — 명시·자동 두 방식, 환경변수, 토큰 한도 정책, 호출 예시 |

@@ -34,6 +34,31 @@ class Settings(BaseSettings):
     # False 로 설정하면 inject_system_prompt 가 no-op → 즉시 롤백 가능.
     chat_system_prompt_injection: bool = True
 
+    # Phase 2: Fine-tune 학습 데이터셋 수신 디렉토리.
+    # M4 운영 시 ~/services/home-m4-api/data/trainset/ 이 실질적 위치.
+    # launchd plist WorkingDirectory 와 일치하도록 상대경로 기본값 사용.
+    # docs/local-llm.md §10 참조.
+    dataset_dir: str = "./data/trainset"
+
+    # Phase 3: /v1/chat RAG 자동 주입 설정 — docs/local-llm.md §11 참조.
+    # chat_kb_auto_augment: true 일 때 kb_collections 미지정 요청에 대해
+    # 마지막 user 메시지를 query 로 default 컬렉션에서 자동 검색·주입.
+    # 기본 false — 후방 호환 보수적. 운영자가 명시적으로 켜야 활성화.
+    chat_kb_auto_augment: bool = False
+    # 콤마 구분 컬렉션 목록 (예: "signals.stockinvest,news.macro").
+    # chat_kb_auto_augment=true 일 때만 사용. 비어 있으면 자동 주입 안 됨.
+    chat_kb_default_collections: str = ""
+    # 컨텍스트 최대 문자 수 (≈ 토큰 1,500). 초과 시 score 상위 hits 우선 보존.
+    # 모델 컨텍스트 길이의 약 70% 안전 한도에 대응.
+    chat_kb_max_context_chars: int = 4000
+
+    @property
+    def chat_kb_default_collections_list(self) -> list[str]:
+        """chat_kb_default_collections 을 list[str] 로 반환. 빈 값 필터링."""
+        if not self.chat_kb_default_collections:
+            return []
+        return [c.strip() for c in self.chat_kb_default_collections.split(",") if c.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

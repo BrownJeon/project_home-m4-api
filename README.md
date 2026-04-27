@@ -26,7 +26,7 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | GET | `/health` | liveness (인증 X) |
 | GET | `/health/deep` | Ollama/Redis 연결 검사 |
 | GET | `/v1/models` | 설치된 모델 목록 |
-| POST | `/v1/chat` | multi-turn chat |
+| POST | `/v1/chat` | multi-turn chat. `kb_collections` 지정 시 KB 자동 주입 (Phase 3) |
 | POST | `/v1/generate` | 단발 generate |
 | POST | `/v1/embed` | 임베딩 |
 | POST | `/v1/analyze/trading-signal` | 시그널 평가(JSON 강제). `kb_collections` 지정 시 KB 자동 주입 |
@@ -199,8 +199,18 @@ async function call<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const ai = {
-  chat: (messages: { role: "system" | "user" | "assistant"; content: string }[], model?: string) =>
-    call<{ message: { content: string }; eval_count: number }>("/v1/chat", { messages, model }),
+  chat: (
+    messages: { role: "system" | "user" | "assistant"; content: string }[],
+    model?: string,
+    kbCollections?: string[],
+    kbTopK?: number,
+  ) =>
+    call<{
+      message: { content: string };
+      eval_count: number;
+      total_duration_ms: number;
+      kb_used: { collection: string; hit_count: number; error?: string }[];
+    }>("/v1/chat", { messages, model, kb_collections: kbCollections, kb_top_k: kbTopK }),
 
   analyzeSignal: (input: {
     symbol: string; side: string; strategy: string;
@@ -247,3 +257,4 @@ export const ai = {
 | 2026-04-26 | B-7 한국어 KB 모델 교체 — default `nomic-embed-text` → `bge-m3` (한국어 검색 collapse 해결, 1024차원) |
 | 2026-04-26 | B-7 Phase 2 — `/v1/analyze/*` 에 `kb_collections` 자동 주입 (41건 통과) |
 | 2026-04-26 | B-8 Notion → KB 파이프라인 — news.macro/us_market/kr_market 컬렉션 + n8n 워크플로우 가이드 ([docs/n8n-pipelines.md](docs/n8n-pipelines.md)) + 시드 3종 (42건 통과) |
+| 2026-04-27 | Phase 3 /v1/chat RAG 주입 — `kb_collections`/`kb_top_k` 요청 필드 + `kb_used` 응답 필드 추가. 자동 augment 환경변수(`CHAT_KB_AUTO_AUGMENT` 등) 도입. 테스트 59→68건 |
