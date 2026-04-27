@@ -39,6 +39,10 @@ class UpsertRequest(BaseModel):
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
     top_k: int | None = Field(default=None, ge=1, le=50)
+    # Phase 1.6: metadata 기반 필터.
+    # 예: {"region": "us"}  /  {"region": ["us","kr"]}  /  {"date": {"gte":"2026-04-20"}}
+    # 키는 자동으로 metadata.<key> 로 prefix.
+    filter: dict[str, Any] | None = None
 
 
 # ---------- Collection ----------
@@ -99,6 +103,7 @@ async def kb_search(collection: str, req: SearchRequest, key_info=Depends(requir
             collection=collection,
             query=req.query,
             top_k=req.top_k,
+            filter_=req.filter,
         )
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e

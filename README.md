@@ -268,4 +268,5 @@ export const ai = {
 | 2026-04-26 | B-7 Phase 2 — `/v1/analyze/*` 에 `kb_collections` 자동 주입 (41건 통과) |
 | 2026-04-26 | B-8 Notion → KB 파이프라인 — news.macro/us_market/kr_market 컬렉션 + n8n 워크플로우 가이드 ([docs/n8n-pipelines.md](docs/n8n-pipelines.md)) + 시드 3종 (42건 통과) |
 | 2026-04-27 | B-7 Phase 1.5 권한 분리 — 키별 `allowed_collections` scope (`*`/`prefix.*`/exact). KB 라우트·analyze 자동 주입 모두 scope 검증. 컬렉션 목록 노출도 scope 필터. 회귀 테스트 8건 추가 (86건 통과) |
+| 2026-04-27 | B-7 Phase 1.6 검색 metadata filter — `/v1/kb/{coll}/search` + analyze `kb_filter` 에 exact/any-of/range 지원. 날짜는 DatetimeRange 자동 감지. 회귀 8건 추가 (95건 통과) |
 | 2026-04-27 | Phase 3 /v1/chat RAG 주입 — `kb_collections`/`kb_top_k` 요청 필드 + `kb_used` 응답 필드 추가. 자동 augment 환경변수(`CHAT_KB_AUTO_AUGMENT` 등) 도입. 테스트 59→68건 |

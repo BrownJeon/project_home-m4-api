@@ -275,7 +275,40 @@ time curl -s ...
 - chunking: 마크다운 H2/H3 헤더 단위. 섹션 제목을 텍스트 첫줄에 포함 (검색 정확도 ↑)
 - analyze 라우트 자동 주입: 사용 권장 `kb_top_k=2` (뉴스는 컨텍스트 길어서 5는 과함)
 
+**공통 metadata — 서버 자동 주입 필드**:
+- `ingested_at` (UTC ISO8601) — `/v1/kb/{collection}/upsert` 호출 시 서버가 자동 주입. 클라이언트가 명시한 경우(백필 시나리오)는 그 값을 존중. 동일 text 재upsert 시 갱신되어 "최근 적재/갱신 시각" 의미.
+  - 활용: "오늘 21시에 n8n으로 미국시장 데이터 유입됐는지" 같은 시간대별 추적 질의에 사용.
+
 **모델 선택 원칙**: 한국어 또는 한·영 혼합 → `bge-m3`. 영어 전용 → `nomic-embed-text` (가볍고 빠름).
+
+### 9.2.1 검색 metadata 필터 (Phase 1.6, 2026-04-27)
+
+`/v1/kb/{coll}/search` + analyze `kb_filter` 에 metadata 기반 필터 지원. 키는 자동 `metadata.<key>` prefix.
+
+| 형식 | 예 | 동작 |
+|---|---|---|
+| exact | `{"region": "us"}` | `metadata.region == "us"` |
+| any-of | `{"region": ["us", "kr"]}` | IN 매치 |
+| range (숫자) | `{"score": {"gte": 0.5, "lte": 0.9}}` | numeric Range |
+| range (날짜) | `{"date": {"gte": "2026-04-20"}}` | DatetimeRange (자동 감지) |
+| 결합 (AND) | `{"region": "us", "date": {"gte": "..."}}` | 모두 만족 |
+
+**신선도 보장 활용** — 매일 적재되는 news 컬렉션에서 최근 데이터만:
+```bash
+curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
+  -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{
+    "symbol":"NVDA","side":"buy","strategy":"momentum","price":"900","indicators":"RSI=65",
+    "kb_collections":["news.us_market","news.macro"],
+    "kb_top_k":2,
+    "kb_filter":{"date":{"gte":"2026-04-20"}}
+  }'
+```
+
+또는 서버 자동 주입 `ingested_at` 으로 "최근 N시간 적재 분"만 사용:
+```json
+{"kb_filter": {"ingested_at": {"gte": "2026-04-27T00:00:00Z"}}}
+```
 
 ### 9.3 모델 영구 고정 정책
 컬렉션 생성 시 임베딩 모델·차원이 영구 고정. 모델 교체 시 신규 컬렉션 생성 + 재인덱싱이 유일한 경로 — 다른 모델로 인덱싱한 벡터는 같은 의미 공간이 아니므로 섞으면 검색 품질 붕괴.

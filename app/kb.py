@@ -19,7 +19,17 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import (
+    DatetimeRange,
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchAny,
+    MatchValue,
+    PointStruct,
+    Range,
+    VectorParams,
+)
 
 from . import ollama_client
 from .config import get_settings
@@ -134,6 +144,7 @@ async def upsert_items(
 
     # 일괄 임베딩 호출 — 현 ollama_client는 단발만 지원하므로 순차 호출.
     # 향후 대량 처리 시 ollama batch 또는 비동기 gather 도입 검토.
+    now_iso = datetime.now(timezone.utc).isoformat()
     points: list[PointStruct] = []
     out_ids: list[str] = []
     for it in items:
@@ -144,13 +155,46 @@ async def upsert_items(
                 f"embedding dim {len(vec)} != collection dim {meta['dim']} (model={meta['model']})"
             )
         pid = it.get("id") or make_point_id(text)
-        payload = {"text": text, "metadata": it.get("metadata", {})}
+        # 클라이언트가 ingested_at을 명시했으면 존중(백필 시나리오), 아니면 서버 시각 주입
+        client_meta = dict(it.get("metadata", {}))
+        client_meta.setdefault("ingested_at", now_iso)
+        payload = {"text": text, "metadata": client_meta}
         points.append(PointStruct(id=pid, vector=vec, payload=payload))
         out_ids.append(pid)
 
     client = get_qdrant()
     await client.upsert(collection_name=collection, points=points)
     return {"upserted": len(points), "ids": out_ids}
+
+
+def _build_qdrant_filter(filter_dict: Optional[dict]) -> Optional[Filter]:
+    """클라이언트 dict → Qdrant Filter.
+
+    매칭 규칙 (key 는 자동으로 'metadata.<key>' prefix):
+    - {"region": "us"}                    → exact match
+    - {"region": ["us", "kr"]}            → any-of
+    - {"date": {"gte": "2026-04-20"}}     → range
+        - 값이 숫자면 Range, 문자열(ISO 날짜)이면 DatetimeRange 자동 선택
+    """
+    if not filter_dict:
+        return None
+    conditions = []
+    for key, val in filter_dict.items():
+        path = f"metadata.{key}"
+        if isinstance(val, dict):
+            range_kwargs = {op: val[op] for op in ("gte", "lte", "gt", "lt") if op in val}
+            if range_kwargs:
+                sample = next(iter(range_kwargs.values()))
+                if isinstance(sample, (int, float)) and not isinstance(sample, bool):
+                    conditions.append(FieldCondition(key=path, range=Range(**range_kwargs)))
+                else:
+                    # 문자열 → ISO 날짜로 가정. Qdrant DatetimeRange 가 처리.
+                    conditions.append(FieldCondition(key=path, range=DatetimeRange(**range_kwargs)))
+        elif isinstance(val, list):
+            conditions.append(FieldCondition(key=path, match=MatchAny(any=val)))
+        elif val is not None:
+            conditions.append(FieldCondition(key=path, match=MatchValue(value=val)))
+    return Filter(must=conditions) if conditions else None
 
 
 async def search(
@@ -168,12 +212,14 @@ async def search(
 
     qvec = await ollama_client.embeddings(query, model=meta["model"])
     client = get_qdrant()
+    qfilter = _build_qdrant_filter(filter_)
     # query_points는 1.10+ API. legacy search() 도 동일 동작.
     res = await client.query_points(
         collection_name=collection,
         query=qvec,
         limit=k,
         with_payload=True,
+        query_filter=qfilter,
     )
     points = getattr(res, "points", res)  # 일부 클라이언트 버전 호환
     hits = []

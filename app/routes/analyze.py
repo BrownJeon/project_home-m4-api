@@ -39,6 +39,7 @@ async def _gather_kb_context(
     query: str,
     top_k: int | None = None,
     allowed_scopes: list[str] | None = None,
+    filter_: dict | None = None,
 ) -> tuple[str, list[dict]]:
     """주어진 컬렉션들에서 query 검색 → prompt 주입용 텍스트 + 디버깅용 hits 메타.
 
@@ -60,7 +61,7 @@ async def _gather_kb_context(
             used.append({"collection": coll, "hit_count": 0, "error": "forbidden"})
             continue
         try:
-            hits = await kb.search(coll, query, top_k=k)
+            hits = await kb.search(coll, query, top_k=k, filter_=filter_)
         except LookupError:
             used.append({"collection": coll, "hit_count": 0, "error": "not_found"})
             continue
@@ -85,6 +86,7 @@ class TradingSignalRequest(BaseModel):
     model: str | None = None
     kb_collections: list[str] | None = Field(default=None, max_length=5)
     kb_top_k: int | None = Field(default=None, ge=1, le=20)
+    kb_filter: dict[str, Any] | None = None
 
 
 @router.post("/v1/analyze/trading-signal")
@@ -93,6 +95,7 @@ async def analyze_trading_signal(req: TradingSignalRequest, key_info=Depends(req
     kb_text, kb_used = await _gather_kb_context(
         req.kb_collections, kb_query, req.kb_top_k,
         allowed_scopes=key_info.get("allowed_collections"),
+        filter_=req.kb_filter,
     )
 
     msgs = trading_signal.build_messages(
@@ -118,6 +121,7 @@ class NewsSentimentRequest(BaseModel):
     model: str | None = None
     kb_collections: list[str] | None = Field(default=None, max_length=5)
     kb_top_k: int | None = Field(default=None, ge=1, le=20)
+    kb_filter: dict[str, Any] | None = None
 
 
 @router.post("/v1/analyze/news-sentiment")
@@ -126,6 +130,7 @@ async def analyze_news_sentiment(req: NewsSentimentRequest, key_info=Depends(req
     kb_text, kb_used = await _gather_kb_context(
         req.kb_collections, kb_query, req.kb_top_k,
         allowed_scopes=key_info.get("allowed_collections"),
+        filter_=req.kb_filter,
     )
 
     msgs = news_sentiment.build_messages(
