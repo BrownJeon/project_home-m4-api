@@ -22,17 +22,23 @@ done
 
 `model` 미지정 → `kb_default_embed_model` (현재 `bge-m3`) 자동 적용. dim=1024.
 
-### 1.2 n8n 전용 API key 발급
+### 1.2 n8n 전용 API key 발급 (scope 제한)
+
+B-7 Phase 1.5 (2026-04-27) 도입 — n8n 키는 **`news.*` 만 접근**으로 제한해 사고 시 다른 컬렉션 오염 방지:
 
 ```bash
 curl -sX POST http://localhost:8000/admin/keys \
   -H "X-Admin-Token: $ADMIN" -H "Content-Type: application/json" \
-  -d '{"project":"n8n","rpm":120,"rpd":50000}'
+  -d '{"project":"n8n","rpm":120,"rpd":50000,"allowed_collections":["news.*"]}'
 ```
 
 응답의 `key` 를 n8n credential 에 `home-m4-api-kb` 라는 이름으로 저장. **이때만 평문 노출**.
 
-> **주의**: 1차는 모든 키가 모든 컬렉션 write 가능. n8n 키 분실 시 KB 오염 가능 → Phase 1.5 권한 분리 도입 시 n8n 키는 `news.*` 만 write 권한으로 제한.
+scope 매칭 규칙:
+- `"*"` → 전체 (default, 미지정 시 자동 부여)
+- `"news.*"` → prefix 매치 (`news.macro`, `news.us_market`, `news.kr_market`)
+- `"signals.tradinginvest"` → exact 매치
+- 위반 시 라우트는 403, analyze 의 자동 주입은 `kb_used.error="forbidden"` 표시 후 skip
 
 ---
 

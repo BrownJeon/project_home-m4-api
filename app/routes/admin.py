@@ -26,12 +26,18 @@ class CreateKeyRequest(BaseModel):
     project: str = Field(min_length=2, max_length=64)
     rpm: int | None = Field(default=None, ge=1)
     rpd: int | None = Field(default=None, ge=1)
+    # 컬렉션 scope. 미지정 또는 ["*"] 이면 전체 허용 (하위호환).
+    # 예: ["news.*", "signals.tradinginvest"] → news.* prefix + 정확 매치
+    allowed_collections: list[str] | None = Field(default=None, max_length=20)
 
 
 @router.post("/admin/keys", dependencies=[Depends(require_admin)])
 async def admin_create_key(req: CreateKeyRequest):
     """⚠️ 발급 시점에만 평문 key 노출. 이후엔 disabled/usage 조회만 가능."""
-    return await create_api_key(project=req.project, rpm=req.rpm, rpd=req.rpd)
+    return await create_api_key(
+        project=req.project, rpm=req.rpm, rpd=req.rpd,
+        allowed_collections=req.allowed_collections,
+    )
 
 
 @router.get("/admin/keys", dependencies=[Depends(require_admin)])

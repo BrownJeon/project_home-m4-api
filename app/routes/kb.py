@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import cache, kb
-from ..auth import require_admin, require_api_key
+from ..auth import assert_collection_scope, require_admin, require_api_key
 
 router = APIRouter()
 
@@ -54,8 +54,13 @@ async def kb_create_collection(req: CreateCollectionRequest):
 
 
 @router.get("/v1/kb/collections")
-async def kb_list_collections(_key=Depends(require_api_key)):
-    return {"collections": await kb.list_collections()}
+async def kb_list_collections(key_info=Depends(require_api_key)):
+    """키의 scope 안에 있는 컬렉션만 노출 (정보 누출 방지)."""
+    from ..store import collection_in_scope
+    all_colls = await kb.list_collections()
+    scopes = key_info.get("allowed_collections") or ["*"]
+    visible = [c for c in all_colls if collection_in_scope(c["name"], scopes)]
+    return {"collections": visible}
 
 
 @router.delete("/v1/kb/collections/{name}", dependencies=[Depends(require_admin)])
@@ -69,7 +74,8 @@ async def kb_delete_collection(name: str):
 # ---------- Items ----------
 
 @router.post("/v1/kb/{collection}/upsert")
-async def kb_upsert(collection: str, req: UpsertRequest, _key=Depends(require_api_key)):
+async def kb_upsert(collection: str, req: UpsertRequest, key_info=Depends(require_api_key)):
+    assert_collection_scope(key_info, collection)
     try:
         return await kb.upsert_items(
             collection=collection,
@@ -82,7 +88,8 @@ async def kb_upsert(collection: str, req: UpsertRequest, _key=Depends(require_ap
 
 
 @router.post("/v1/kb/{collection}/search")
-async def kb_search(collection: str, req: SearchRequest, _key=Depends(require_api_key)):
+async def kb_search(collection: str, req: SearchRequest, key_info=Depends(require_api_key)):
+    assert_collection_scope(key_info, collection)
     cache_key = cache.make_cache_key("POST", f"/v1/kb/{collection}/search", req.model_dump())
     cached = await cache.get_cached(cache_key)
     if cached is not None:
@@ -101,7 +108,8 @@ async def kb_search(collection: str, req: SearchRequest, _key=Depends(require_ap
 
 
 @router.delete("/v1/kb/{collection}/items/{point_id}")
-async def kb_delete_item(collection: str, point_id: str, _key=Depends(require_api_key)):
+async def kb_delete_item(collection: str, point_id: str, key_info=Depends(require_api_key)):
+    assert_collection_scope(key_info, collection)
     try:
         await kb.delete_item(collection, point_id)
     except LookupError as e:
@@ -110,7 +118,8 @@ async def kb_delete_item(collection: str, point_id: str, _key=Depends(require_ap
 
 
 @router.get("/v1/kb/{collection}/stats")
-async def kb_stats(collection: str, _key=Depends(require_api_key)):
+async def kb_stats(collection: str, key_info=Depends(require_api_key)):
+    assert_collection_scope(key_info, collection)
     try:
         return await kb.collection_stats(collection)
     except LookupError as e:

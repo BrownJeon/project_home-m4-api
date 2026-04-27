@@ -38,7 +38,7 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | POST | `/v1/kb/{collection}/search` | 의미 검색 top-k |
 | DELETE | `/v1/kb/{collection}/items/{id}` | 항목 삭제 |
 | GET | `/v1/kb/{collection}/stats` | 컬렉션 통계 |
-| POST | `/admin/keys` | API key 발급 (X-Admin-Token) |
+| POST | `/admin/keys` | API key 발급 (X-Admin-Token), `allowed_collections` scope 부여 가능 |
 | GET | `/admin/keys` | API key 목록 |
 | DELETE | `/admin/keys/{key}` | 비활성화 |
 | GET | `/admin/usage/{key}` | 오늘 호출 수 |
@@ -150,10 +150,20 @@ tail -f ~/services/home-m4-api/logs/stderr.log
 # Linux DMZ 또는 M4에서
 ADMIN_TOKEN=<.env에서_복사>
 
+# 전체 컬렉션 접근 (default, 하위호환)
 curl -sX POST http://192.168.219.163:8000/admin/keys \
   -H "X-Admin-Token: ${ADMIN_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"project": "tradinginvest"}'
+
+# 컬렉션 scope 제한 (B-7 Phase 1.5 권장 — 사고 시 KB 오염 방지)
+# 예: n8n 키는 news.* 만 write
+curl -sX POST http://192.168.219.163:8000/admin/keys \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"project":"n8n","rpm":120,"rpd":50000,"allowed_collections":["news.*"]}'
+
+# 매칭 규칙: "*"=전체, "news.*"=prefix, "signals.tradinginvest"=exact
 ```
 
 응답:
@@ -257,4 +267,5 @@ export const ai = {
 | 2026-04-26 | B-7 한국어 KB 모델 교체 — default `nomic-embed-text` → `bge-m3` (한국어 검색 collapse 해결, 1024차원) |
 | 2026-04-26 | B-7 Phase 2 — `/v1/analyze/*` 에 `kb_collections` 자동 주입 (41건 통과) |
 | 2026-04-26 | B-8 Notion → KB 파이프라인 — news.macro/us_market/kr_market 컬렉션 + n8n 워크플로우 가이드 ([docs/n8n-pipelines.md](docs/n8n-pipelines.md)) + 시드 3종 (42건 통과) |
+| 2026-04-27 | B-7 Phase 1.5 권한 분리 — 키별 `allowed_collections` scope (`*`/`prefix.*`/exact). KB 라우트·analyze 자동 주입 모두 scope 검증. 컬렉션 목록 노출도 scope 필터. 회귀 테스트 8건 추가 (86건 통과) |
 | 2026-04-27 | Phase 3 /v1/chat RAG 주입 — `kb_collections`/`kb_top_k` 요청 필드 + `kb_used` 응답 필드 추가. 자동 augment 환경변수(`CHAT_KB_AUTO_AUGMENT` 등) 도입. 테스트 59→68건 |

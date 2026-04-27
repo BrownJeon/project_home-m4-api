@@ -5,7 +5,7 @@ from fastapi import Header, HTTPException, status
 
 from .config import get_settings
 from .ratelimit import check_rate_limit
-from .store import get_api_key, incr_usage
+from .store import collection_in_scope, get_api_key, incr_usage
 
 
 async def require_api_key(
@@ -27,6 +27,19 @@ async def require_api_key(
     await incr_usage(x_api_key)
 
     return {"key": x_api_key, **info}
+
+
+def assert_collection_scope(key_info: dict, collection: str) -> None:
+    """라우트 핸들러에서 컬렉션 접근 권한 검증.
+
+    위반 시 403. 호출 측은 require_api_key 의존성 결과를 그대로 넘기면 됨.
+    """
+    scopes = key_info.get("allowed_collections") or ["*"]
+    if not collection_in_scope(collection, scopes):
+        raise HTTPException(
+            status_code=403,
+            detail=f"api key not allowed to access collection '{collection}'",
+        )
 
 
 def require_admin(

@@ -17,6 +17,7 @@ from .. import kb, ollama_client
 from ..auth import require_api_key
 from ..config import get_settings
 from ..prompts import news_sentiment, trading_signal
+from ..store import collection_in_scope
 
 router = APIRouter()
 
@@ -37,21 +38,27 @@ async def _gather_kb_context(
     collections: list[str] | None,
     query: str,
     top_k: int | None = None,
+    allowed_scopes: list[str] | None = None,
 ) -> tuple[str, list[dict]]:
     """주어진 컬렉션들에서 query 검색 → prompt 주입용 텍스트 + 디버깅용 hits 메타.
 
     컬렉션이 없거나 빈 결과면 빈 문자열 반환 → 프롬프트 KB_BLOCK 미출력.
     검색 실패(컬렉션 부재 등)는 무시하고 다른 컬렉션은 계속 진행 — 분석 자체를 막지 않음.
+    scope 위반 컬렉션은 used 에 error="forbidden" 표시 후 skip — 분석 호출 자체는 막지 않음.
     """
     if not collections:
         return "", []
 
     s = get_settings()
     k = top_k or s.kb_default_top_k
+    scopes = allowed_scopes or ["*"]
     parts: list[str] = []
     used: list[dict] = []
 
     for coll in collections:
+        if not collection_in_scope(coll, scopes):
+            used.append({"collection": coll, "hit_count": 0, "error": "forbidden"})
+            continue
         try:
             hits = await kb.search(coll, query, top_k=k)
         except LookupError:
@@ -81,9 +88,12 @@ class TradingSignalRequest(BaseModel):
 
 
 @router.post("/v1/analyze/trading-signal")
-async def analyze_trading_signal(req: TradingSignalRequest, _key=Depends(require_api_key)):
+async def analyze_trading_signal(req: TradingSignalRequest, key_info=Depends(require_api_key)):
     kb_query = f"{req.symbol} {req.side} {req.strategy} {req.indicators}"
-    kb_text, kb_used = await _gather_kb_context(req.kb_collections, kb_query, req.kb_top_k)
+    kb_text, kb_used = await _gather_kb_context(
+        req.kb_collections, kb_query, req.kb_top_k,
+        allowed_scopes=key_info.get("allowed_collections"),
+    )
 
     msgs = trading_signal.build_messages(
         symbol=req.symbol, side=req.side, strategy=req.strategy,
@@ -111,9 +121,12 @@ class NewsSentimentRequest(BaseModel):
 
 
 @router.post("/v1/analyze/news-sentiment")
-async def analyze_news_sentiment(req: NewsSentimentRequest, _key=Depends(require_api_key)):
+async def analyze_news_sentiment(req: NewsSentimentRequest, key_info=Depends(require_api_key)):
     kb_query = f"{req.title} {req.body[:200]}"
-    kb_text, kb_used = await _gather_kb_context(req.kb_collections, kb_query, req.kb_top_k)
+    kb_text, kb_used = await _gather_kb_context(
+        req.kb_collections, kb_query, req.kb_top_k,
+        allowed_scopes=key_info.get("allowed_collections"),
+    )
 
     msgs = news_sentiment.build_messages(
         title=req.title, body=req.body, source=req.source, kb_text=kb_text,
