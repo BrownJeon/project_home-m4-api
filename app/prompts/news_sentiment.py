@@ -1,4 +1,28 @@
-"""뉴스 감성 분석 프롬프트 템플릿."""
+"""뉴스 감성 분석 프롬프트 템플릿.
+
+prompt-engineer 영역. output_schema 는 tester 회귀 검증용.
+"""
+
+# JSON Schema (draft-07) — SYSTEM 프롬프트 안 인라인 스키마와 동기화.
+output_schema: dict = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "required": ["sentiment", "score", "key_points"],
+    "additionalProperties": True,
+    "properties": {
+        "sentiment": {"type": "string", "enum": ["bullish", "neutral", "bearish"]},
+        "score": {"type": "number", "minimum": -1.0, "maximum": 1.0},
+        "key_points": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+        },
+        "tickers_mentioned": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+    },
+}
 
 SYSTEM = """\
 당신은 금융 뉴스 분석가입니다. 입력 뉴스 본문에 대해 시장 영향 감성을 평가하고

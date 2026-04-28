@@ -270,4 +270,5 @@ export const ai = {
 | 2026-04-27 | B-7 Phase 1.5 권한 분리 — 키별 `allowed_collections` scope (`*`/`prefix.*`/exact). KB 라우트·analyze 자동 주입 모두 scope 검증. 컬렉션 목록 노출도 scope 필터. 회귀 테스트 8건 추가 (86건 통과) |
 | 2026-04-27 | B-7 Phase 1.6 검색 metadata filter — `/v1/kb/{coll}/search` + analyze `kb_filter` 에 exact/any-of/range 지원. 날짜는 DatetimeRange 자동 감지. 회귀 8건 추가 (95건 통과) |
 | 2026-04-27 | Dataset 업로드 보강 (Phase 2.1) — 크기 상한·content-type 화이트리스트·JSONL parse 검증·atomic write + GET/DELETE 라우트. 회귀 13건 추가 (108건 통과) |
+| 2026-04-27 | D 옵션 — prompt-engineer 첫 작업: `app/prompts/{trading_signal,news_sentiment}.py` 에 `output_schema` (JSON Schema draft-7) 추가 + `tests/test_prompts/` 39건 회귀 (147건 통과). SYSTEM 프롬프트 와 schema 동기화 검증 |
 | 2026-04-27 | Phase 3 /v1/chat RAG 주입 — `kb_collections`/`kb_top_k` 요청 필드 + `kb_used` 응답 필드 추가. 자동 augment 환경변수(`CHAT_KB_AUTO_AUGMENT` 등) 도입. 테스트 59→68건 |

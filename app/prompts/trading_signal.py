@@ -1,7 +1,27 @@
 """TradingInvest/StockInvest 시그널 분석용 프롬프트 템플릿.
 
 용도: 분석가 LLM이 시그널 후보를 평가해 execute / skip / warn 결정 + 근거.
+
+prompt-engineer 영역. output_schema 는 tester 회귀 검증용.
 """
+
+# JSON Schema (draft-07) — 라우트의 _extract_json 결과를 검증하는 데 사용.
+# SYSTEM 프롬프트 안 인라인 스키마와 일치해야 함. 변경 시 둘 다 동기화.
+output_schema: dict = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "required": ["decision", "confidence", "reasoning", "warnings"],
+    "additionalProperties": True,  # LLM 가 추가 필드 출력해도 허용
+    "properties": {
+        "decision": {"type": "string", "enum": ["execute", "skip", "warn"]},
+        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "reasoning": {"type": "string", "minLength": 1},
+        "warnings": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+    },
+}
 
 SYSTEM = """\
 당신은 보수적인 트레이딩 분석가입니다. 입력으로 주어진 시그널 후보를 평가하고
