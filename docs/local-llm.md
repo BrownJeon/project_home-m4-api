@@ -369,10 +369,78 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 - [ ] metadata 필터로 도메인 격리가 의도대로 동작하는가
 
 ### 9.6 운영
-- **백업**: `~/services/qdrant_storage/` 디렉토리 통째 복사. Qdrant는 segment 파일 기반이라 RDB와 달리 단일 파일 아님
+- **백업**: 두 가지 경로 — (1) Qdrant snapshot API 기반 일별 자동 백업(아래 §9.6.1), (2) 비상 시 `~/services/qdrant_storage/` 디렉토리 전체 복사
 - **컨테이너 재기동**: `cd ~/services/home-m4-api && docker compose restart qdrant`
 - **컬렉션 삭제 후 재생성**: 인덱스 다시 만드는 비용 큼 — 실수로 삭제하지 말 것. admin 토큰으로 보호
 - **데이터 누적**: 100만 벡터 미만이면 M4 디스크 1GB 미만. 1000만 넘기면 segment 압축·볼륨 증설 검토
+
+#### 9.6.1 자동 snapshot 백업 (cron, 2026-04-27 도입)
+
+`scripts/backup_qdrant.sh` — 매일 새벽 모든 컬렉션 snapshot 생성 + 14일 초과 자동 정리.
+
+**동작**:
+1. `GET /collections` → 컬렉션 목록
+2. `POST /collections/{name}/snapshots` → snapshot 생성 (Qdrant 가 디스크에 저장)
+3. `find ~/services/qdrant_storage/snapshots -mtime +14 -name '*.snapshot' -delete`
+4. 결과 `~/services/home-m4-api/logs/qdrant-backup.log` 누적
+
+**Snapshot 위치** (Qdrant 컨테이너 volume):
+```
+~/services/qdrant_storage/snapshots/
+├── news.macro/
+│   ├── news.macro-2026-04-27-04-00-00.snapshot
+│   └── news.macro-2026-04-26-04-00-00.snapshot
+├── news.us_market/
+│   └── ...
+└── signals.tradinginvest/
+    └── ...
+```
+
+**M4 cron 등록 (1회)**:
+```bash
+crontab -l 2>/dev/null > /tmp/cur_cron
+echo "0 4 * * * /Users/$(whoami)/services/home-m4-api/scripts/backup_qdrant.sh" >> /tmp/cur_cron
+crontab /tmp/cur_cron
+crontab -l | grep backup_qdrant   # 확인
+```
+
+(launchd 선호 시 `~/Library/LaunchAgents/com.miraclepenguin.qdrant-backup.plist` 작성 — 본 프로젝트 plist 패턴 동일. cron 비추천 환경이면 그쪽으로.)
+
+**환경 변수** (모두 옵션, default 사용 가능):
+| Var | Default | 의미 |
+|---|---|---|
+| `QDRANT_URL` | `http://localhost:6333` | Qdrant API |
+| `BACKUP_KEEP_DAYS` | `14` | 보관 일수 |
+| `QDRANT_SNAPSHOT_DIR` | `~/services/qdrant_storage/snapshots` | host 경로 (volume mount) |
+
+**수동 실행 / 검증**:
+```bash
+~/services/home-m4-api/scripts/backup_qdrant.sh
+tail -20 ~/services/home-m4-api/logs/qdrant-backup.log
+ls -la ~/services/qdrant_storage/snapshots/news.macro/
+```
+
+기대 로그:
+```
+[2026-04-27T04:00:00Z] === Qdrant snapshot backup 시작 (qdrant=http://localhost:6333, keep=14d) ===
+[2026-04-27T04:00:00Z] 컬렉션 5개 감지: signals.test news.macro news.us_market news.kr_market signals.tradinginvest
+[2026-04-27T04:00:01Z] OK signals.test → signals.test-2026-04-27-04-00-01.snapshot
+...
+[2026-04-27T04:00:05Z] === 완료: ok=5 fail=0 purged=0 ===
+```
+
+**복원** (재해 시):
+```bash
+# 컬렉션 삭제 후 snapshot 으로 복원
+SNAP=~/services/qdrant_storage/snapshots/news.macro/news.macro-2026-04-26-04-00-00.snapshot
+curl -X PUT http://localhost:6333/collections/news.macro/snapshots/recover \
+  -H "Content-Type: application/json" \
+  -d "{\"location\":\"file:///qdrant/storage/snapshots/news.macro/$(basename $SNAP)\"}"
+
+# Redis 의 컬렉션 메타(`kbcoll:news.macro`)도 별도 복원 필요 (RDB 백업에서)
+```
+
+> **주의**: snapshot 은 Qdrant 벡터·payload 만 보존. Redis(`kbcoll:*` 컬렉션 메타, `apikey:*` 키)는 RDB 파일(`/opt/homebrew/var/db/redis/dump.rdb`)이 별도 백업 대상. 두 시스템 동기화는 별도 절차 필요.
 
 ### 9.7 신규 컬렉션 추가 절차
 
