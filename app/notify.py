@@ -21,6 +21,7 @@ Severity = Literal["info", "warning", "critical"]
 log = logging.getLogger(__name__)
 
 _ICONS: dict[str, str] = {"info": "i", "warning": "!", "critical": "!!"}
+_PROJECT_TAG = "home-m4-api"
 
 
 def send_telegram(severity: Severity, title: str, body: str) -> bool:
@@ -34,7 +35,9 @@ def send_telegram(severity: Severity, title: str, body: str) -> bool:
         return False
 
     icon = _ICONS.get(severity, "")
-    text = f"[{icon}] *{title}*\n{body}" if icon else f"*{title}*\n{body}"
+    project = os.environ.get("NOTIFY_PROJECT_TAG", _PROJECT_TAG).strip() or _PROJECT_TAG
+    header = f"[{project}]" + (f"[{icon}]" if icon else "")
+    text = f"{header} *{title}*\n{body}"
     try:
         r = httpx.post(
             f"https://api.telegram.org/bot{token}/sendMessage",

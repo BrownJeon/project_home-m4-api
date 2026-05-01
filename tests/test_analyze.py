@@ -41,6 +41,42 @@ def test_extract_json_invalid_raises_502():
     assert exc.value.status_code == 502
 
 
+# ---------- 강화된 sanitization (실측 llama3 실패 패턴) ----------
+
+def test_extract_json_strips_literal_ellipsis():
+    """llama3가 '..., ...' 또는 '[ ..., ... ]' 같은 literal 생략부호를 출력하는 케이스."""
+    out = _extract_json('{"items": [{"id": 1}, ...], "total": 5}')
+    assert out == {"items": [{"id": 1}], "total": 5}
+
+
+def test_extract_json_strips_trailing_comma():
+    out = _extract_json('{"a": 1, "b": 2,}')
+    assert out == {"a": 1, "b": 2}
+
+
+def test_extract_json_strips_line_comments():
+    out = _extract_json('{"a": 1, // 주석\n  "b": 2}')
+    assert out == {"a": 1, "b": 2}
+
+
+def test_extract_json_balanced_brace_extraction():
+    """LLM이 JSON 뒤에 추가 텍스트(또 다른 JSON, 또는 free text)를 붙이는 케이스."""
+    out = _extract_json('{"x": 1, "y": {"z": 2}} 그리고 추가 설명: {"이건": "무시되어야 함"}')
+    assert out == {"x": 1, "y": {"z": 2}}
+
+
+def test_extract_json_truncated_response_via_raw_decode():
+    """응답이 중간에 잘렸을 때 prefix만이라도 valid JSON이면 decode."""
+    # `{"a": 1, "b": 2}` 까지가 valid이고 그 뒤에 `"c"` 가 잘려서 도달
+    out = _extract_json('{"a": 1, "b": 2}\n{"c": 3, "d":')
+    assert out == {"a": 1, "b": 2}
+
+
+def test_extract_json_code_fence_with_extra_text():
+    out = _extract_json('알겠습니다.\n```json\n{"decision": "skip"}\n```\n이상입니다.')
+    assert out == {"decision": "skip"}
+
+
 # ---------- 통합 (라우트 + ollama mock) ----------
 
 def test_trading_signal_route_returns_decision(client, issued_key):

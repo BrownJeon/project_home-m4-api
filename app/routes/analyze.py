@@ -23,15 +23,76 @@ router = APIRouter()
 
 
 def _extract_json(text: str) -> dict[str, Any]:
-    """LLM 응답에서 첫 JSON 객체만 추출."""
+    """LLM 응답에서 첫 JSON 객체만 추출.
+
+    실패 사례 카탈로그 (TradingInvest 24h 분석 — llama3 76건 실패):
+      A) "..." (literal three-dot ellipsis) → 잘못된 JSON 토큰. 응답을 잘라서 출력한 케이스.
+      B) ```json ... ``` 코드 펜스로 감싼 출력
+      C) 끝에 trailing comma `,` (`{"a":1,}`)
+      D) 본문 내 trailing comments
+      E) 응답이 중간에 잘려 짝이 안 맞는 경우 (Unexpected end of input)
+
+    전략: 1) 코드펜스 제거 → 2) 첫 `{` ~ 균형 잡힌 `}` 추출 → 3) `...` 토큰·trailing comma 제거 → 4) parse.
+    실패 시 마지막 fallback으로 `json.JSONDecoder.raw_decode`로 prefix 만 시도.
+    """
     if not text:
         raise HTTPException(status_code=502, detail="empty LLM response")
-    m = re.search(r"\{[\s\S]*\}", text)
-    raw = m.group(0) if m else text
+
+    # 1) 코드펜스 제거 — ```json ... ``` 또는 ``` ... ```
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+    if fence:
+        text = fence.group(1)
+
+    # 2) 첫 `{` 찾고 균형 잡힌 `}` 까지 슬라이스 (문자열 escape 고려)
+    start = text.find("{")
+    if start < 0:
+        raise HTTPException(status_code=502, detail="LLM returned non-JSON (no '{')")
+    depth = 0
+    end = -1
+    in_str = False
+    esc = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+    raw = text[start : end + 1] if end > start else text[start:]
+
+    # 3) 자주 등장하는 noise 제거
+    #   - bare `...` 또는 `, ...` 또는 `[...]`/`{...}` 안의 `...` 토큰 (literal ellipsis)
+    raw = re.sub(r",\s*\.\.\.", "", raw)
+    raw = re.sub(r"\.\.\.\s*,", "", raw)
+    raw = re.sub(r"\.\.\.", "", raw)
+    #   - trailing comma before } or ]
+    raw = re.sub(r",(\s*[}\]])", r"\1", raw)
+    #   - // line comments (드물지만 발생)
+    raw = re.sub(r"//[^\n]*", "", raw)
+
     try:
         return json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise HTTPException(status_code=502, detail=f"LLM returned non-JSON: {e}") from e
+    except json.JSONDecodeError:
+        # 마지막 fallback — 앞쪽 prefix만 valid한 경우 raw_decode
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(raw)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+        raise HTTPException(status_code=502, detail="LLM returned non-JSON (parse failed after sanitization)") from None
 
 
 async def _gather_kb_context(
