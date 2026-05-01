@@ -75,6 +75,28 @@ class Settings(BaseSettings):
             return []
         return [c.strip() for c in self.chat_kb_default_collections.split(",") if c.strip()]
 
+    # Phase R: Fine-tune job registry — `/v1/dataset/train` 비동기 트리거.
+    # subprocess + 파일 기반 registry (Redis/RQ 의존 없음).
+    finetune_jobs_dir: str = "./data/jobs"
+    finetune_log_dir:  str = "./data/jobs/logs"
+    # 기본 학습 파라미터 — TrainRequest 에서 미지정 시 적용.
+    finetune_default_base_model:  str = "qwen2.5:14b-instruct"
+    finetune_default_lora_r:      int = 16
+    finetune_default_lora_alpha:  int = 32
+    finetune_default_epochs:      int = 3
+    finetune_default_batch_size:  int = 4
+    # M4는 GPU 없는 단일 호스트 → 동시 1개만 허용. 초과 시 큐 진입.
+    finetune_max_concurrent_jobs: int = 1
+    # 큐 깊이 한계 — 초과 시에만 429 (Phase T 자동 큐잉).
+    finetune_max_queued: int = 5
+    # 단일 job 타임아웃 (초). 초과 시 SIGTERM. 기본 2h.
+    finetune_max_runtime_seconds: int = 7200
+    # Phase U: 학습 코퍼스 최소 크기. dataset 유효 JSONL 라인 수가 이 미만이면 422.
+    finetune_min_dataset_lines: int = 10
+    # 테스트·개발용 fake worker — `bash -c "echo ... && sleep 1"` 류로 대체.
+    # ENV M4_FINETUNE_FAKE_WORKER=1 시 실제 finetune.py 대신 echo subprocess 실행.
+    finetune_fake_worker: bool = False
+
 
 @lru_cache
 def get_settings() -> Settings:

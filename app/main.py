@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routes import admin, analyze, chat, dataset, embed, health, kb
+from .routes import admin, analyze, chat, dataset, embed, finetune, health, kb
 
 
 def create_app() -> FastAPI:
@@ -31,6 +31,9 @@ def create_app() -> FastAPI:
     app.include_router(embed.router, tags=["embed"])
     app.include_router(analyze.router, tags=["analyze"])
     app.include_router(kb.router, tags=["kb"])
+    # Phase R: finetune 라우터를 dataset 보다 먼저 등록.
+    # `/v1/dataset/{filename}` 가 `/v1/dataset/train` 을 먼저 매치하지 않도록.
+    app.include_router(finetune.router, tags=["finetune"])
     app.include_router(dataset.router, tags=["dataset"])
     app.include_router(admin.router, tags=["admin"])
 
@@ -62,6 +65,17 @@ def create_app() -> FastAPI:
                 "GET    /v1/dataset (X-Admin-Token)",
                 "GET    /v1/dataset/{filename} (X-Admin-Token)",
                 "DELETE /v1/dataset/{filename} (X-Admin-Token)",
+                "POST   /v1/dataset/train (X-Admin-Token)",
+                "GET    /v1/dataset/train (X-Admin-Token)",
+                "GET    /v1/dataset/train/{job_id} (X-Admin-Token)",
+                "DELETE /v1/dataset/train/{job_id} (X-Admin-Token)",
+                "GET    /v1/dataset/adapters (X-Admin-Token)",
+                "GET    /v1/dataset/adapters/archive (X-Admin-Token)",
+                "POST   /v1/dataset/adapters/restore (X-Admin-Token)",
+                "POST   /v1/dataset/adapters/cleanup (X-Admin-Token)",
+                "POST   /v1/dataset/adapters/archive/cleanup (X-Admin-Token)",
+                "DELETE /v1/dataset/adapters/{name} (X-Admin-Token)",
+                "GET    /v1/dataset/adapters/{name}/download (X-Admin-Token)",
                 "POST   /admin/keys (X-Admin-Token)",
                 "GET    /admin/keys",
                 "DELETE /admin/keys/{key}",

@@ -41,8 +41,12 @@ from ..config import get_settings
 
 router = APIRouter()
 
-# trainset-YYYY-MM-DD.jsonl 만 허용
-_FILENAME_RE = re.compile(r"^trainset-\d{4}-\d{2}-\d{2}\.jsonl$")
+# trainset-YYYY-MM-DD[-domain].jsonl 만 허용 (domain ∈ {'domestic', 'overseas'} 선택적)
+# 도메인 suffix는 StockInvest 측 국내·해외 분리 export 도입 시 추가 (Phase P).
+# Suffix 미부착 파일은 기존 통합 export 파일 → 하위 호환 유지.
+_FILENAME_RE = re.compile(
+    r"^trainset-\d{4}-\d{2}-\d{2}(?:-(?P<domain>domestic|overseas))?\.jsonl$"
+)
 
 
 def _validate_filename(filename: str) -> None:
@@ -52,9 +56,18 @@ def _validate_filename(filename: str) -> None:
             status_code=422,
             detail=(
                 f"파일명 형식 오류: '{filename}'. "
-                "trainset-YYYY-MM-DD.jsonl 형식이어야 합니다."
+                "trainset-YYYY-MM-DD.jsonl 또는 trainset-YYYY-MM-DD-{domestic|overseas}.jsonl "
+                "형식이어야 합니다."
             ),
         )
+
+
+def _domain_from_filename(filename: str) -> str | None:
+    """파일명에서 domain suffix 추출. suffix 없으면 None."""
+    m = _FILENAME_RE.match(filename)
+    if not m:
+        return None
+    return m.group("domain")
 
 
 def _resolve_dataset_path(filename: str) -> Path:
@@ -176,6 +189,7 @@ async def upload_dataset(
     return {
         "ok": True,
         "filename": filename,
+        "domain": _domain_from_filename(filename),
         "size_bytes": len(content),
         "line_count": line_count,
     }
@@ -197,6 +211,7 @@ async def list_datasets() -> dict:
         stat = p.stat()
         files.append({
             "filename": p.name,
+            "domain": _domain_from_filename(p.name),
             "size_bytes": stat.st_size,
             "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
         })
@@ -219,6 +234,7 @@ async def get_dataset(filename: str) -> dict:
         line_count = None
     return {
         "filename": filename,
+        "domain": _domain_from_filename(filename),
         "size_bytes": stat.st_size,
         "line_count": line_count,
         "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),

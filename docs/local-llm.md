@@ -466,27 +466,35 @@ launchd plist `WorkingDirectory` 가 `~/services/home-m4-api` 이므로 상대�
 ```
 data/
 └── trainset/
-    ├── trainset-2026-04-26.jsonl   # StockInvest export 일별 파일
-    └── trainset-2026-04-27.jsonl
+    ├── trainset-2026-04-26.jsonl              # 통합 (legacy, 하위 호환)
+    ├── trainset-2026-05-01-domestic.jsonl     # Phase P 이후: 국내 신호 분리
+    └── trainset-2026-05-01-overseas.jsonl     # Phase P 이후: 해외 신호 분리
 ```
 
-파일명 규칙: `trainset-YYYY-MM-DD.jsonl` 고정 (다른 이름은 업로드 API가 거부).
+파일명 규칙 (Phase P 이후):
+- `trainset-YYYY-MM-DD.jsonl` — 통합 (suffix 없음, 하위 호환)
+- `trainset-YYYY-MM-DD-domestic.jsonl` — 국내 시장 (KIS 국내 6자리 종목)
+- `trainset-YYYY-MM-DD-overseas.jsonl` — 해외 시장 (NAS:/NYS:/AMS: 등)
+
+다른 이름·도메인 suffix 는 업로드 API가 422 로 거부.
 
 ### 10.2 POST /v1/dataset/upload
 
 StockInvest export 파이프라인이 JSONL 파일을 HTTP 로 전송할 때 사용 (Option B).
 scp 방식(Option A)과 선택적으로 사용 가능.
 
-```bash
-# StockInvest 측 cron 예시
-curl -X POST https://m4api.internal:8000/v1/dataset/upload \
-  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
-  -F "file=@/tmp/trainset-$(date +%F).jsonl" \
-  -o - | jq .
-# {"ok":true,"filename":"trainset-YYYY-MM-DD.jsonl","size_bytes":...,"line_count":...}
+응답에 `domain` 필드 포함 — 파일명 suffix 기반으로 'domestic' / 'overseas' / null.
 
-# 덮어쓰기
-curl ... "?overwrite=true"
+```bash
+# 도메인별 업로드 (Phase P 이후 권장)
+curl -X POST "${M4_API_URL}/v1/dataset/upload?overwrite=true" \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  -F "file=@/tmp/trainset-$(date +%F)-domestic.jsonl" | jq .
+# {"ok":true,"filename":"trainset-YYYY-MM-DD-domestic.jsonl","domain":"domestic","size_bytes":...,"line_count":...}
+
+curl -X POST "${M4_API_URL}/v1/dataset/upload?overwrite=true" \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  -F "file=@/tmp/trainset-$(date +%F)-overseas.jsonl" | jq .
 ```
 
 인증: X-Admin-Token 필수. 일반 X-API-Key 로 접근 시 403.
@@ -509,6 +517,146 @@ python jobs/eval_models.py
 
 ### 10.4 LoRA 학습 (데이터 도착 후)
 
+#### 10.4.1 자동 트리거 (Phase R, 권장)
+
+`POST /v1/dataset/train` 으로 비동기 fine-tune job 제출. 파일 기반 registry 가
+`data/jobs/{job_id}.json` 에 상태 영속, subprocess Popen 으로 워커 실행.
+
+```bash
+# 데이터셋 업로드 후 즉시 학습 트리거
+curl -X POST "${M4_API_URL}/v1/dataset/train" \
+  -H "X-Admin-Token: ${ADMIN_TOKEN}" -H "Content-Type: application/json" \
+  -d '{"dataset_filename":"trainset-2026-05-01-domestic.jsonl"}' | jq
+# {"ok":true,"job_id":"abc123def456","status":"running","output_name":"analyst-domestic-2026-05-01"}
+
+# 진행 상황 polling — log_tail 포함
+curl -sH "X-Admin-Token: ${ADMIN_TOKEN}" \
+  "${M4_API_URL}/v1/dataset/train/abc123def456" | jq
+
+# 활성 job 목록
+curl -sH "X-Admin-Token: ${ADMIN_TOKEN}" "${M4_API_URL}/v1/dataset/train" | jq
+
+# 취소 (running) / 정리 (terminal)
+curl -X DELETE -H "X-Admin-Token: ${ADMIN_TOKEN}" \
+  "${M4_API_URL}/v1/dataset/train/abc123def456"
+```
+
+상태 머신: `queued → running → completed | failed | cancelled`
+
+설정 (config.py — env 로 override 가능):
+- `FINETUNE_DEFAULT_BASE_MODEL=qwen2.5:14b-instruct`
+- `FINETUNE_DEFAULT_LORA_R=16` / `FINETUNE_DEFAULT_LORA_ALPHA=32`
+- `FINETUNE_DEFAULT_EPOCHS=3` / `FINETUNE_DEFAULT_BATCH_SIZE=4`
+- `FINETUNE_MAX_CONCURRENT_JOBS=1` (M4 GPU 부재 → 1개만 동시 실행)
+- `FINETUNE_MAX_QUEUED=5` (Phase T — 한도 초과 시 큐에 적재, 그 이상은 429)
+- `FINETUNE_MAX_RUNTIME_SECONDS=7200` (2h timeout, 초과 시 SIGTERM)
+- `FINETUNE_FAKE_WORKER=false` (true 면 echo + sleep 으로 대체 — 테스트·개발용)
+
+**Phase S 이후 — 학습 종료 후 자동 후처리**:
+- subprocess 는 `scripts/finetune_and_register.sh` wrapper 호출
+  - 1단계: `python jobs/finetune.py ...` (LoRA 학습)
+  - 2단계: `python scripts/build_modelfile.py > Modelfile`
+  - 3단계: `ollama create ${output_name} -f Modelfile`
+  - 4단계: `ollama show ${output_name} --modelfile` (Phase T — 등록 후 가용성 검증)
+- 단계 중 하나라도 실패하면 wrapper exit 0이 아니므로 registry 가 status='failed' 로 분류
+- 알림 (옵셔널): `NOTIFY_TELEGRAM_TOKEN` + `NOTIFY_TELEGRAM_CHAT_ID` env 설정 시
+  running → completed/failed/cancelled 전이마다 Telegram 메시지 송신.
+
+**Phase T — 자동 큐잉**:
+- `max_concurrent=1` 한도 초과 시 즉시 429 가 아닌 `status="queued"` 로 적재 (워커 미시작)
+- 실행 중 job 종료 → `_start_next_queued()` 가 가장 오래 기다린 큐 항목을 자동 spawn
+- 큐 깊이 한계는 `FINETUNE_MAX_QUEUED` (기본 5). 그 이상은 429
+- queued 상태 job 도 cancel 가능 (PID 없으니 즉시 cancelled)
+- StockInvest export 가 두 도메인 순차 trigger 시 **두 도메인 모두 학습됨** — 첫 번째 끝나면 두 번째 자동 시작
+
+**Phase U — 코퍼스 가드 + 자동 버전 태그**:
+- 데이터셋 라인 수 < `FINETUNE_MIN_DATASET_LINES` (기본 10) → 422 (학습 시작 안 함)
+- 자동 derive 한 `output_name` 이 디스크에 이미 있으면 `-v2`, `-v3`, ... 자동 증가 (최대 v99)
+- 명시적 `output_name` 지정 + 충돌 → 409 (운영자가 cleanup 후 재시도)
+- 응답에 `dataset_lines` (코퍼스 크기) + `auto_versioned` (버전 자동 적용 여부) 필드 포함
+
+**Phase V — overwrite 옵션 + Modelfile LABEL + 어댑터 목록 라우트**:
+- `TrainRequest.overwrite=true` — 명시적 output_name 충돌 시 기존 어댑터 디렉토리 삭제 후 재학습 (auto-derive 모드는 무시 — `-v2` 사용)
+- Modelfile 에 `LABEL trained_at=`, `LABEL dataset_lines=`, `LABEL base_model=`, `LABEL output_name=` 자동 주입 (wrapper 가 `build_modelfile.py` 에 인자 전달)
+- `GET /v1/dataset/adapters` — 디스크의 학습 어댑터 + Modelfile LABEL 메타 조회 (X-Admin-Token)
+  ```bash
+  curl -sH "X-Admin-Token: $TOKEN" "$M4_API_URL/v1/dataset/adapters" | jq
+  # {"adapters":[{"name":"analyst-domestic-2026-05-01","modelfile_labels":{
+  #   "trained_at":"2026-05-01T03:15:42Z","dataset_lines":"547",...}}]}
+  ```
+
+**Phase W — 어댑터 cleanup + 노후 필터**:
+- `GET /v1/dataset/adapters?older_than_days=N` — N일 이상 지난 어댑터만 반환 (cleanup 후보 추출)
+- 응답 메타에 `age_days` 필드 포함 — 운영자가 mtime 직접 계산 안 해도 됨
+- `DELETE /v1/dataset/adapters/{name}` — 단일 어댑터 디렉토리 삭제 (X-Admin-Token)
+
+**Phase X — Archive 옵션 + Ollama 태그 자동 삭제**:
+- `?archive=true` — 단순 삭제 대신 `data/models/archive/{name}.{ISO_TS}` 로 이동 (운영자 mv 로 복구 가능)
+- `?delete_ollama=true` (기본값) — Ollama HTTP `DELETE /api/delete` 호출로 태그 자동 정리.
+  실패해도 디스크 동작은 진행, 응답 `ollama_status: {deleted, error}` 포함
+- archive/ 디렉토리는 `GET /v1/dataset/adapters` 응답에서 자동 제외
+
+**Phase Y — Archive 목록 조회 + Restore**:
+- `GET /v1/dataset/adapters/archive` — archive 디렉토리 항목 목록 + `original_name`, `archived_at`, `age_days`, Modelfile LABEL
+- `POST /v1/dataset/adapters/restore` — archive 항목을 active 모델 풀로 복구 (X-Admin-Token)
+  ```bash
+  # archive 목록 확인
+  curl -sH "X-Admin-Token: $TOKEN" "$M4_API_URL/v1/dataset/adapters/archive" | jq
+
+  # 실수로 archive한 어댑터를 원래 이름으로 복구
+  curl -X POST -H "X-Admin-Token: $TOKEN" \
+    -H 'Content-Type: application/json' \
+    -d '{"archived_name":"analyst-domestic-2026-05-01.20260501T141503Z"}' \
+    "$M4_API_URL/v1/dataset/adapters/restore"
+
+  # 새 이름으로 복구 (롤백 운영 시 권장 — 옛 이름과 충돌 회피)
+  curl -X POST -H "X-Admin-Token: $TOKEN" \
+    -H 'Content-Type: application/json' \
+    -d '{"archived_name":"...","target_name":"analyst-domestic-rollback","overwrite":false}' \
+    "$M4_API_URL/v1/dataset/adapters/restore"
+  ```
+- 복구 후 Ollama 태그는 자동 등록 안 됨 — `ollama create <name> -f Modelfile` 재실행 필요
+
+**Phase Z — 일괄 cleanup·archive 정리·다운로드·LABEL 재생성**:
+- `POST /v1/dataset/adapters/cleanup` — `older_than_days` 초과 활성 어댑터 일괄 archive/delete (cron 친화적)
+  ```json
+  {"older_than_days": 30, "action": "archive", "delete_ollama": true}
+  ```
+- `POST /v1/dataset/adapters/archive/cleanup` — archive 디렉토리에서 60일+ 항목 영구 삭제
+  ```json
+  {"older_than_days": 60}
+  ```
+- `GET /v1/dataset/adapters/{name}/download` — tar.gz 스트리밍 다운로드 (200MB 한도, 초과 시 413)
+  ```bash
+  curl -sH "X-Admin-Token: $TOKEN" \
+    -o "analyst-domestic-2026-05-01.tar.gz" \
+    "$M4_API_URL/v1/dataset/adapters/analyst-domestic-2026-05-01/download"
+  ```
+- Restore 시 `target_name`이 archive base와 다르면 Modelfile `LABEL output_name=` 자동 갱신 (응답 `label_rewritten: true`)
+
+**일일 cron 예시 (운영 자동화)**:
+```bash
+# 매일 03:30 KST — 30일+ archive, 60일+ archive 영구 삭제
+curl -X POST "$M4_API_URL/v1/dataset/adapters/cleanup" \
+  -H "X-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"older_than_days":30,"action":"archive","delete_ollama":true}'
+curl -X POST "$M4_API_URL/v1/dataset/adapters/archive/cleanup" \
+  -H "X-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"older_than_days":60}'
+```
+  ```bash
+  # 30일 이상 어댑터 archive 후 Ollama 태그까지 자동 정리
+  curl -sH "X-Admin-Token: $TOKEN" \
+    "$M4_API_URL/v1/dataset/adapters?older_than_days=30" \
+    | jq -r '.adapters[].name' \
+    | while read name; do
+        curl -X DELETE -H "X-Admin-Token: $TOKEN" \
+          "$M4_API_URL/v1/dataset/adapters/${name}?archive=true&delete_ollama=true"
+      done
+  ```
+
+#### 10.4.2 CLI 직접 실행 (디버깅·고급 파라미터)
+
 ```bash
 # 별도 venv 생성 (운영 venv 와 분리)
 python -m venv .venv-finetune
@@ -517,8 +665,8 @@ pip install -r requirements-finetune.txt
 
 python jobs/finetune.py \
   --base_model Qwen/Qwen2.5-14B-Instruct \
-  --dataset "./data/trainset/trainset-*.jsonl" \
-  --output_dir /models/analyst-lora-v1 \
+  --dataset "./data/trainset/trainset-2026-05-01-domestic.jsonl" \
+  --output_dir ./data/models/analyst-domestic-v1 \
   --lora_r 16 --lora_alpha 32 \
   --epochs 3 --batch_size 4
 ```

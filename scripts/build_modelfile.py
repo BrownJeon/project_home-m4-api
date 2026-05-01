@@ -48,6 +48,10 @@ def main() -> None:
         default=None,
         help="Modelfile 템플릿 경로 (기본: <project_root>/templates/Modelfile.analyst)",
     )
+    # Phase V — LABEL 메타 (선택, 미지정 시 빈 문자열)
+    parser.add_argument("--trained_at",    default="", help="ISO8601 학습 완료 시각")
+    parser.add_argument("--dataset_lines", default="", help="학습 코퍼스 라인 수")
+    parser.add_argument("--output_name",   default="", help="Ollama 모델 태그")
     args = parser.parse_args()
 
     # 프로젝트 루트 = 이 스크립트의 부모 디렉토리의 부모
@@ -78,6 +82,10 @@ def main() -> None:
     output = template.replace("{{BASE_MODEL}}", args.base_model)
     output = output.replace("{{ADAPTER_PATH}}", args.adapter)
     output = output.replace("{{SYSTEM_PROMPT}}", SYSTEM_PROMPT)
+    # Phase V — LABEL 메타
+    output = output.replace("{{TRAINED_AT}}",    args.trained_at)
+    output = output.replace("{{DATASET_LINES}}", args.dataset_lines)
+    output = output.replace("{{OUTPUT_NAME}}",   args.output_name)
 
     print(output, end="")
 

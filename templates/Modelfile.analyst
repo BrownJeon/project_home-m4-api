@@ -16,3 +16,8 @@ FROM {{BASE_MODEL}}
 ADAPTER {{ADAPTER_PATH}}
 PARAMETER temperature 0.3
 SYSTEM """{{SYSTEM_PROMPT}}"""
+# Phase V — 학습 메타. 운영자가 어댑터 추적·롤백 시 사용.
+LABEL trained_at={{TRAINED_AT}}
+LABEL dataset_lines={{DATASET_LINES}}
+LABEL base_model={{BASE_MODEL}}
+LABEL output_name={{OUTPUT_NAME}}
