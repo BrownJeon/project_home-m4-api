@@ -52,6 +52,10 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 - 셋업 절차·운영 메모 → [README.md](README.md)
 - 워크스페이스 팀 협업 규약 → `../docs/agent-teams-guide.md`, `../docs/create-subagent-role..md`
 
+## 프로젝트 전용 Claude 설정
+- 권한·env: [.claude/settings.json](.claude/settings.json) (체크인) — 본 프로젝트 디렉토리 진입 시에만 적용. 워크스페이스 `../.claude/settings.json` 와 자동 병합 (deny > allow 우선)
+- 개인 권한 누적: `.claude/settings.local.json` (gitignore) — 권한 승인 자동 기록
+
 ## 현재 미해결
 - M4 위에서 launchd 등록·부팅 검증 미완료 (계획 B-1)
 - M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)

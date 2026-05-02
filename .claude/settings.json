@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/pytest:*)",
+      "Bash(.venv/bin/uvicorn:*)",
+      "Bash(.venv/bin/python:*)",
+      "Bash(.venv/bin/pip:*)",
+      "Bash(python3 -m json.tool)",
+      "Bash(python3 -m py_compile:*)",
+
+      "Bash(curl -s http://localhost:8000/*)",
+      "Bash(curl -sX GET http://localhost:8000/*)",
+      "Bash(curl -sX POST http://localhost:8000/*)",
+      "Bash(curl -s http://192.168.219.163:8000/*)",
+      "Bash(curl -sX POST http://192.168.219.163:8000/*)",
+      "Bash(curl -s http://localhost:6333/*)",
+      "Bash(curl -s http://localhost:11434/api/tags)",
+
+      "Bash(docker compose ps)",
+      "Bash(docker compose logs:*)",
+      "Bash(docker ps)",
+      "Bash(docker logs home-m4-qdrant:*)",
+
+      "Bash(launchctl list:*)",
+      "Bash(brew services list)",
+
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+
+      "Read(./docs/kb-seeds/**)",
+      "Read(./tests/**)",
+      "Read(./app/**)"
+    ],
+    "deny": [
+      "Bash(launchctl unload:*)",
+      "Bash(launchctl bootout:*)",
+      "Bash(docker compose down:*)",
+      "Bash(docker rm:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(rm -rf ~/services/qdrant_storage*)",
+      "Bash(redis-cli flushall*)",
+      "Bash(redis-cli flushdb*)"
+    ]
+  },
+  "env": {
+    "AI_API_BASE": "http://192.168.219.163:8000",
+    "PYTEST_ADDOPTS": "-q"
+  }
+}
