@@ -6,6 +6,12 @@ services:
     image: qdrant/qdrant:v1.12.4
     container_name: home-m4-qdrant
     restart: unless-stopped
+    ulimits:
+      # RocksDB segment 누적 시 fd 고갈 방지 (2026-05-06 사고: 9일 가동 후 EMFILE).
+      # 컬렉션·세그먼트 늘면 한 컨테이너가 동시 open 하는 file 수가 수천~수만.
+      nofile:
+        soft: 65536
+        hard: 65536
     ports:
       - "127.0.0.1:6333:6333"   # HTTP — 내부망 한정
       - "127.0.0.1:6334:6334"   # gRPC — 옵션
