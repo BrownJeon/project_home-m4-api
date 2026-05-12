@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     # ENV M4_FINETUNE_FAKE_WORKER=1 시 실제 finetune.py 대신 echo subprocess 실행.
     finetune_fake_worker: bool = False
 
+    # Phase D: 시장 컨텍스트 캐시 + 뉴스 fetch 설정
+    market_context_cache_ttl: int = 1800  # Redis TTL (초), 기본 30분
+    news_fetch_max_items: int = 20
+    news_kr_rss_url: str = "https://www.yna.co.kr/rss/economy.xml"
+    news_us_rss_url: str = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US"
+
 
 @lru_cache
 def get_settings() -> Settings:

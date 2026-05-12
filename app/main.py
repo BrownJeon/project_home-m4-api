@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routes import admin, analyze, chat, dataset, embed, finetune, health, kb
+from .routes import admin, analyze, chat, dataset, embed, finetune, health, kb, market_context
 
 
 def create_app() -> FastAPI:
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(embed.router, tags=["embed"])
     app.include_router(analyze.router, tags=["analyze"])
     app.include_router(kb.router, tags=["kb"])
+    app.include_router(market_context.router, tags=["market"])
     # Phase R: finetune 라우터를 dataset 보다 먼저 등록.
     # `/v1/dataset/{filename}` 가 `/v1/dataset/train` 을 먼저 매치하지 않도록.
     app.include_router(finetune.router, tags=["finetune"])
@@ -61,6 +62,8 @@ def create_app() -> FastAPI:
                 "POST   /v1/kb/{collection}/search",
                 "DELETE /v1/kb/{collection}/items/{point_id}",
                 "GET    /v1/kb/{collection}/stats",
+                "POST   /v1/market-context",
+                "POST   /v1/news/fetch (X-Admin-Token)",
                 "POST   /v1/dataset/upload (X-Admin-Token)",
                 "GET    /v1/dataset (X-Admin-Token)",
                 "GET    /v1/dataset/{filename} (X-Admin-Token)",

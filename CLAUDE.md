@@ -68,3 +68,25 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 - B-2 캐시 (`app/cache.py`) — embed 라우트만 적용. `RESPONSE_CACHE_TTL=0` 기본 OFF, >0 이면 sha256 키로 적중. chat/generate/analyze는 비결정적이라 의도적으로 캐시 비대상
 - B-3 테스트 인프라 + 25건 통과 (auth/ratelimit/admin/analyze/cache/health)
 - B-7 Phase 1 KB/RAG — Qdrant + nomic-embed-text + `/v1/kb/*` 7개 라우트, `app/kb.py`/`app/routes/kb.py`, `docker-compose.yml` 자동 기동, `/health/deep` qdrant_ok, `docs/local-llm.md §9`, `docs/kb-seeds/*.json` 시드 4종. 회귀 테스트 12건 추가 → 총 37건 통과
+
+## 에이전트 팀 세션 프로토콜
+
+이 CLAUDE.md 로드 및 현재 상태 요약 완료 후, 아래 팀 소집 문구를 자동 출력한다.
+
+```
+---
+🚀 에이전트 팀 소집
+프로젝트: 맥미니M4 API서버 (home-m4-api)
+팀 구성:
+  - leader          (Opus)   — 요구사항 분석·작업 분배·최종 보고
+  - developer       (Sonnet) — FastAPI 라우트·인증·Redis·Ollama 클라이언트 구현
+  - prompt-engineer (Sonnet) — 도메인 프롬프트 설계·튜닝·회귀 테스트 작성
+  - reviewer        (Opus)   — 인증 누락·Ollama 직접 호출·Redis 키 불일치 독립 감사
+  - tester          (Haiku)  — 단위·통합·보안·rate limit 검증
+
+워크플로우: Leader → Developer + Prompt-Engineer → Reviewer → Tester → Leader
+작업 지시 방법:
+  → leader에게 직접 요청하면 팀이 역할별로 분담해서 처리합니다.
+  → 팀 정리 시: "팀 정리해줘" 또는 "Clean up the team"
+---
+```
