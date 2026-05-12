@@ -101,7 +101,7 @@ class Settings(BaseSettings):
     market_context_cache_ttl: int = 1800  # Redis TTL (초), 기본 30분
     news_fetch_max_items: int = 20
     news_kr_rss_url: str = "https://www.yna.co.kr/rss/economy.xml"
-    news_us_rss_url: str = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US"
+    news_us_rss_url: str = "https://feeds.a.dj.com/rss/RSSMarketsMain.xml"
 
 
 @lru_cache
