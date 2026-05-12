@@ -1,26 +1,171 @@
 {
   "collection": "fundamentals.stockinvest",
-  "model": "nomic-embed-text",
+  "model": "bge-m3",
   "items": [
     {
       "text": "삼성전자(005930) 2026 Q1 잠정실적: 매출 71조원(YoY +12%), 영업이익 6.6조원(YoY +900%), HBM 비중 확대",
-      "metadata": {"ticker": "005930", "date": "2026-04-08", "source": "DART", "type": "earnings"}
+      "metadata": {
+        "ticker": "005930",
+        "date": "2026-04-08",
+        "source": "DART",
+        "type": "earnings"
+      }
     },
     {
       "text": "SK하이닉스(000660) 공시: HBM3E 12단 양산 시작, NVIDIA 공급 비중 확대 예고",
-      "metadata": {"ticker": "000660", "date": "2026-03-25", "source": "DART", "type": "disclosure"}
+      "metadata": {
+        "ticker": "000660",
+        "date": "2026-03-25",
+        "source": "DART",
+        "type": "disclosure"
+      }
     },
     {
       "text": "현대차(005380) 2026 Q1 IR: 미국 IRA 보조금 회복으로 EV 판매 YoY +35%",
-      "metadata": {"ticker": "005380", "date": "2026-04-22", "source": "company-IR", "type": "earnings-call"}
+      "metadata": {
+        "ticker": "005380",
+        "date": "2026-04-22",
+        "source": "company-IR",
+        "type": "earnings-call"
+      }
     },
     {
       "text": "POSCO홀딩스(005490) 뉴스: 2차전지 양극재 자회사 분할 검토 보도, 회사 측 '확정된 바 없음' 부인",
-      "metadata": {"ticker": "005490", "date": "2026-04-18", "source": "Maeil-Business", "type": "news-rumor"}
+      "metadata": {
+        "ticker": "005490",
+        "date": "2026-04-18",
+        "source": "Maeil-Business",
+        "type": "news-rumor"
+      }
     },
     {
       "text": "카카오(035720) 공시: 자회사 카카오뱅크 지분 일부 매각 결정, 매각대금 1.2조원, 자사주 매입 재원으로 활용",
-      "metadata": {"ticker": "035720", "date": "2026-04-10", "source": "DART", "type": "disclosure"}
+      "metadata": {
+        "ticker": "035720",
+        "date": "2026-04-10",
+        "source": "DART",
+        "type": "disclosure"
+      }
+    },
+    {
+      "text": "## 삼성전자(005930) 투자 포인트\nHBM3E 양산 확대, DRAM 가격 회복 사이클, 선단 파운드리 점유율 확대가 3대 모멘텀이다. 2026년 반도체 영업이익 30조원 이상 회복이 기대되며 AI 데이터센터 수요가 구조적 성장 동력이다. GAA 2세대 파운드리 수율 개선 여부가 하반기 추가 모멘텀의 핵심 변수다.",
+      "metadata": {
+        "ticker": "005930",
+        "name": "삼성전자",
+        "sector": "반도체",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## SK하이닉스(000660) 투자 포인트\nHBM 시장 점유율 50% 이상을 유지하며 NVIDIA·AMD 공급 최우선 파트너 지위를 확보하고 있다. HBM3E 96GB 고단 제품 생산 주도로 업계 최고 마진율을 달성하며, HBM4 선점 개발로 차세대 경쟁 우위도 확보 중이다. AI 서버 Capex 확대 국면에서 HBM 단가 하락 속도가 완만해 영업이익률 방어가 가능한 구조다.",
+      "metadata": {
+        "ticker": "000660",
+        "name": "SK하이닉스",
+        "sector": "반도체",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## LG에너지솔루션(373220) 투자 포인트\nGM·Tesla·BMW 등 글로벌 완성차 OEM과의 장기 공급 계약이 수주 가시성을 높이며 안정적 매출 기반을 제공한다. 원통형 46800(4680) 셀 양산 경쟁력과 IRA AMPC 세액공제 수혜로 북미 시장 점유율이 지속 확대되고 있다. 전고체 배터리 개발에서도 업계 선두권 위치를 유지해 2030년 차세대 배터리 전환 수혜가 기대된다.",
+      "metadata": {
+        "ticker": "373220",
+        "name": "LG에너지솔루션",
+        "sector": "배터리",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## 현대자동차(005380) 투자 포인트\n고마진 SUV·제네시스·EV 믹스 개선으로 영업이익률 10% 안팎을 유지하며 미국 아이오닉 라인업 확대가 점유율 상승을 이끌고 있다. 달러 강세 환율 수혜로 원화 환산 이익이 구조적으로 증가하며 2026년 영업이익률 10% 이상 유지가 유력하다. 조지아 현지 생산 확대로 IRA 보조금 혜택을 극대화하고 있어 미국 EV 시장에서의 경쟁력이 지속 강화된다.",
+      "metadata": {
+        "ticker": "005380",
+        "name": "현대자동차",
+        "sector": "자동차",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## 기아(000270) 투자 포인트\nEV6·EV9·PBV(목적기반차량) 신사업 라인업 확장으로 글로벌 판매 호조세가 유지되고 있다. 높은 배당성향과 지속적인 자사주 매입·소각으로 주주환원 매력이 높아 밸류에이션 하방 지지력이 강하다. 현대차 대비 저렴한 밸류에이션과 EV 믹스 상승에 따른 마진 개선 여지가 공존하는 구조다.",
+      "metadata": {
+        "ticker": "000270",
+        "name": "기아",
+        "sector": "자동차",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## 삼성바이오로직스(207940) 투자 포인트\nCMO(위탁생산) 수주잔고 15조원 이상을 보유하며 글로벌 CDMO 3위 진입 목표로 5공장 건설 투자를 진행 중이다. ADC(항체약물접합체)·mRNA 공정 기술 확장으로 고부가 바이오의약품 위탁 포트폴리오를 다변화하고 있다. 바이오시밀러 부문 자회사 삼성에피스의 성장과 본사 CMO 수주 시너지로 장기 성장 가시성이 높다.",
+      "metadata": {
+        "ticker": "207940",
+        "name": "삼성바이오로직스",
+        "sector": "바이오",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## KB금융(105560) 투자 포인트\n총주주환원율 40% 달성 목표를 가장 앞서 제시한 밸류업 선도 금융지주로, 자사주 매입·소각과 배당 확대를 동시에 진행하고 있다. NIM(순이자마진) 안정화로 이자이익 가시성이 높고, 비은행 계열사(KB증권·KB손보·KB카드) 다각화로 이익 변동성이 낮다. PBR 0.6배 내외의 극단적 저평가가 해소되면서 재평가 모멘텀이 지속될 전망이다.",
+      "metadata": {
+        "ticker": "105560",
+        "name": "KB금융",
+        "sector": "금융",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## POSCO홀딩스(005490) 투자 포인트\n양극재·음극재·리튬 등 배터리소재 사업을 적극 육성하여 철강 의존도를 낮추고 고부가 소재 기업으로 전환 중이다. 탄소중립 그린 스틸(수소환원제철) 전환 투자를 통해 EU CBAM 대응과 ESG 프리미엄 재평가 기회를 동시에 추구한다. 배터리소재 자회사들의 실적 가시화 시점이 장기 주가 재평가의 핵심 트리거다.",
+      "metadata": {
+        "ticker": "005490",
+        "name": "POSCO홀딩스",
+        "sector": "소재",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## 셀트리온(068270) 투자 포인트\n짐펜트라(Infliximab 피하주사 제형)의 미국 FDA 허가 획득 후 상업화가 진행 중이며, 자가면역 바이오시밀러 8개 이상의 파이프라인이 순차적으로 출시를 앞두고 있다. 글로벌 바이오시밀러 시장 점유율 확대와 미국 직판 체제 구축으로 수익성 개선 구조가 강화되고 있다. 오리지널 대비 30~50% 저렴한 가격 경쟁력으로 의료비 절감을 원하는 미국 보험사·병원의 채택률이 빠르게 상승 중이다.",
+      "metadata": {
+        "ticker": "068270",
+        "name": "셀트리온",
+        "sector": "바이오",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
+    },
+    {
+      "text": "## 카카오(035720) 투자 포인트\nAI 서비스(카나나·코GPT) 통합과 카카오페이·카카오뱅크 플랫폼 시너지를 통해 월간 활성 사용자 5,000만 명의 트래픽을 수익화하는 전략을 추진 중이다. 과거 규제·지배구조 이슈로 밸류에이션이 크게 디스카운트된 상황에서 지배구조 개선 확약 및 주주환원 강화가 재평가 트리거로 작용할 수 있다. AI 모델 내재화와 광고·커머스 API 수익화가 가시화될 경우 주가 반등 모멘텀이 강화된다.",
+      "metadata": {
+        "ticker": "035720",
+        "name": "카카오",
+        "sector": "IT플랫폼",
+        "market": "KOSPI",
+        "date": "2026-05-01",
+        "source": "analyst_seed",
+        "type": "fundamental"
+      }
     }
   ]
 }

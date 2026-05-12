@@ -1,0 +1,38 @@
+{
+  "collection": "user_rules.stockinvest",
+  "model": "bge-m3",
+  "items": [
+    {
+      "text": "동시호가(08:30~09:00, 15:20~15:30) 구간에는 시장가 주문이 불가하다. 이 시간대에는 지정가 주문으로만 진입하거나 다음 정규 장 시간까지 대기한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "high", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "거래 정지·관리종목·투자 주의 지정 종목은 신규 매수를 차단한다. 기존 보유 종목이 관리종목 지정 시 즉시 매도를 검토한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "high", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "당일 상한가(+30%)를 기록한 종목의 신규 매수를 차단한다. 모멘텀 추격 매수는 고점 진입 위험이 크므로 다음 거래일 추세 확인 후 판단한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "high", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "외국인과 기관이 동시 순매도하는 종목은 당일 신규 매수를 자제한다. 2주 연속 동시 순매도 지속 시 추세 전환 신호로 해석하고 진입을 보류한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "medium", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "실적 발표일 전후 3영업일은 변동성이 확대된다. 이 기간 신규 포지션 규모를 평소 대비 20% 축소하고, 보유 포지션에 대한 손절 기준을 더 엄격히 적용한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "medium", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "KIS OpenAPI rate limit을 초당 5건, 분당 100건 이하로 유지한다. 초과 시 429 오류가 발생하고 API 키가 일시 차단될 수 있으므로 주문 간 0.2초 이상 대기를 권장한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "high", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "분기 선물 만기일(3·6·9·12월 두 번째 목요일) 오전 10~11시는 차익거래 청산 물량이 집중되어 변동성이 확대된다. 이 시간대 신규 매수는 자제하고 마감 전후에 진입한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "medium", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    },
+    {
+      "text": "시가총액 500억 미만 소형주는 유동성 부족으로 체결 슬리피지가 크다. 단일 주문 한도를 ORDER_MAX_KRW의 50% 이하로 제한하고, 분할 매수·매도를 적용한다.",
+      "metadata": {"user": "stockinvest", "type": "trading_rule", "priority": "medium", "date": "2026-05-01", "source": "ops_seed", "market": "domestic"}
+    }
+  ]
+}

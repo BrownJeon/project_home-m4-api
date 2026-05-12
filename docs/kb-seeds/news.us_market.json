@@ -21,6 +21,74 @@
     {
       "text": "## Tesla 1분기 실적 부진\n2026 Q1 Tesla 인도량 전년 동기 대비 -8%, ASP 하락. 중국 BYD 가격 경쟁 심화. 주가 -5%. FSD V13 업데이트 호재는 일시적 만회만.",
       "metadata": {"date": "2026-04-22", "source": "Tesla IR", "region": "us", "tickers_mentioned": ["TSLA", "BYD"], "topic": "earnings", "section_title": "Tesla 1분기 부진", "event_type": "earnings-miss", "impact": "bearish-ev"}
+    },
+    {
+      "text": "## Fed 금리 사이클과 주식시장 반응\nFed 금리 인상 사이클 말기에는 장단기 금리 역전이 심화되고 성장주 밸류에이션이 압박받는다. 역사적으로 첫 금리 인하 후 12개월 내 S&P500 평균 수익률은 +10%를 상회하며, 인하 속도보다 방향 전환 자체가 시장에 더 중요하다. Higher for Longer 리스크가 장기화될 경우 배당주·리츠·헬스케어 방어섹터로의 로테이션이 진행된다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "Fed 금리 사이클과 주식시장 반응", "impact": "bullish", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 미국 CPI·PCE와 금리 전망\nCore PCE(개인소비지출 물가지수)가 2.5% 이하로 하락하면 Fed의 금리 인하 근거가 강화된다. 서비스 인플레이션이 고착화될 경우 Higher for Longer 리스크가 장기화되어 장기채 금리를 밀어 올린다. Fed는 CPI보다 Core PCE를 공식 기준으로 사용하므로 PCE 데이터 발표일(매월 말)의 시장 변동성이 크다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "미국 CPI·PCE와 금리 전망", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 고용 지표(NFP·실업률)와 시장 반응\n비농업 고용(NFP)이 15만 명 내외이면 연착륙 신호로 해석해 주식·채권 동반 강세가 나타난다. NFP가 20만 명을 상회하면 고용 과열로 Fed 인하 지연 우려가 커지고, 10만 명 미만이면 경기 침체 공포로 안전자산 수요가 급증한다. 실업률이 0.5%p 이상 빠르게 상승하면 샴의 법칙(Sahm Rule)이 발동되어 침체 경고 신호로 받아들여진다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "고용 지표(NFP·실업률)와 시장 반응", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 달러 인덱스(DXY)와 신흥국 자본 흐름\n달러 인덱스(DXY)가 상승하면 신흥국 통화 약세와 자본 이탈이 동반되어 한국·브라질·인도 등 신흥국 증시에 부정적 영향을 미친다. DXY 104 이상에서 신흥국 ETF(EEM)의 외국인 순매도 집중 현상이 역사적으로 반복된다. 달러 약세 전환 시 신흥국 자산 가격 회복 속도가 빠르므로 DXY 추세 전환 시점이 신흥국 진입의 핵심 신호다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "달러 인덱스(DXY)와 신흥국 자본 흐름", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 미국 GDP 성장률과 기업 실적 기반\n미국 실질 GDP 성장률이 2.5% 이상을 유지하면 기업 매출 기반이 견조하여 어닝 컨센서스 상향 조정이 가능하다. 1%대 이하로 하락하면 기업들의 가이던스 하향이 연속으로 이어지며 EPS 추정치가 빠르게 낮아진다. AI·클라우드 투자 사이클이 설비투자(CapEx)를 통해 GDP를 구조적으로 지지하고 있어 전통적 경기침체 신호와의 괴리가 커지고 있다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "미국 GDP 성장률과 기업 실적 기반", "impact": "bullish", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## AI Capex 투자 사이클과 반도체 수혜\nMicrosoft·Google·Meta·Amazon 등 빅테크 4사의 연간 AI 데이터센터 CapEx가 2026년 합산 3,000억 달러를 돌파할 전망이다. 이 투자 사이클은 NVIDIA(NVDA)·AMD의 AI GPU, TSMC의 첨단 파운드리, SK하이닉스의 HBM으로 이어지는 공급망 전반의 수혜를 창출한다. Capex 사이클이 2~3년 지속될 경우 반도체 업스트림(장비·소재)까지 투자 효과가 확산된다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": ["NVDA", "AMD"], "topic": "semi", "section_title": "AI Capex 투자 사이클과 반도체 수혜", "impact": "bullish", "event_type": "sector", "market_event": true}
+    },
+    {
+      "text": "## NVIDIA AI GPU 시장 지배력 분석\nNVIDIA(NVDA)는 H100·H200·Blackwell GPU 수주 대기가 6개월 이상 유지되며 AI 가속 컴퓨팅 시장 점유율 80% 이상을 유지하고 있다. CUDA 생태계의 높은 전환 비용이 AMD·Intel 추격을 지연시키는 구조적 해자로 작용한다. GB200 NVL72 랙 단위 판매로 단가가 급상승해 데이터센터 매출 단위당 마진이 크게 확대됐다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "us", "tickers_mentioned": ["NVDA"], "topic": "semi", "section_title": "NVIDIA AI GPU 시장 지배력 분석", "impact": "bullish", "event_type": "sector", "market_event": true}
+    },
+    {
+      "text": "## 미국 반도체법(CHIPS Act)과 공급망 재편\nCHIPS Act는 미국 내 반도체 제조 공장 건설에 390억 달러 보조금과 세액공제를 제공해 TSMC·삼성·Intel의 미국 공장 투자를 유인하고 있다. 한국의 삼성전자(텍사스)와 SK하이닉스(인디애나)도 CHIPS Act 수혜 대상으로 미국 정부 보조금을 수령한다. 지정학적 리스크를 배경으로 미국·유럽·일본·한국으로의 공급망 분산이 가속화되어 한국 반도체 산업의 전략적 위치가 강화된다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "us", "tickers_mentioned": [], "topic": "semi", "section_title": "미국 반도체법(CHIPS Act)과 공급망 재편", "impact": "bullish", "event_type": "policy", "market_event": true}
+    },
+    {
+      "text": "## 미·중 반도체 수출 규제 영향\n미국은 HBM·AI GPU·EUV 장비 등 첨단 반도체 품목의 대중 수출 통제를 지속적으로 강화하고 있다. 중국의 반도체 내재화(SMIC, 화웨이 등)에는 기술 격차 극복에 5~7년 이상이 필요하여 단기 대체가 불가하다. 수출 규제로 중국 매출 비중이 높은 기업은 단기 타격을 받지만, 중장기적으로 한국·대만 반도체 업체의 글로벌 점유율 확대 기회로 작용한다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": [], "topic": "semi", "section_title": "미·중 반도체 수출 규제 영향", "impact": "neutral", "event_type": "policy", "market_event": true}
+    },
+    {
+      "text": "## Magnificent 7 실적과 지수 집중도\nApple·Microsoft·Alphabet·Amazon·Meta·Tesla·NVIDIA 7개 종목이 S&P500 시가총액의 30% 이상을 차지해 지수 집중도 리스크가 역사적 최고 수준이다. 이들 중 한 종목의 실적 쇼크가 발생할 경우 지수 전체에 미치는 하락 영향이 과거보다 훨씬 크다. 집중도 리스크 헤지를 위해 S&P500 동일 가중 ETF(RSP)와 시가총액 가중 ETF(SPY)의 성과 괴리를 모니터링하는 것이 유효하다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "us", "tickers_mentioned": ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "NVDA"], "topic": "tech", "section_title": "Magnificent 7 실적과 지수 집중도", "impact": "neutral", "event_type": "market", "market_event": true}
+    },
+    {
+      "text": "## 클라우드 3사(AWS·Azure·GCP) 성장률\nAWS·Azure·GCP 3사의 클라우드 매출은 2026년 기준 각각 전년 대비 17%·20%·25% 이상 성장을 유지 중이며, AI 서비스 매출 기여가 빠르게 확대되고 있다. AI 추론 서비스(Copilot·Gemini·Bedrock)의 유료 전환율 상승이 ASP를 끌어올려 클라우드 성장률 재가속을 이끌고 있다. 클라우드 성장률 둔화가 2분기 연속 이어질 경우 빅테크 밸류에이션 재평가 리스크가 발생한다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": [], "topic": "tech", "section_title": "클라우드 3사(AWS·Azure·GCP) 성장률", "impact": "bullish", "event_type": "earnings", "market_event": true}
+    },
+    {
+      "text": "## 미국 빅테크 자사주 매입 규모\nApple·Microsoft·Alphabet·Meta는 2025~2026년 합산 수천억 달러 규모의 자사주 매입 프로그램을 가동 중으로 주당 EPS를 구조적으로 증가시킨다. 자사주 소각을 통한 EPS 부스트 효과는 실적 성장률이 정체되더라도 주가 지지선 역할을 한다. 금리 인상기에는 자사주 매입 비용(자본비용)이 상승해 일부 기업이 프로그램을 축소할 수 있으므로 자사주 매입 규모 변화를 분기별로 확인해야 한다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "us", "tickers_mentioned": [], "topic": "tech", "section_title": "미국 빅테크 자사주 매입 규모", "impact": "bullish", "event_type": "earnings", "market_event": true}
+    },
+    {
+      "text": "## 미국 어닝 시즌 패턴 분석\nS&P500 기업의 분기 어닝 서프라이즈율은 역사적으로 70% 이상을 기록하며, 컨센서스가 보수적으로 형성되는 경향이 있다. 그러나 실적 자체보다 가이던스 하향 조정이 주가에 더 큰 부정적 영향을 미치므로 컨퍼런스콜에서의 경영진 발언을 주목해야 한다. 어닝 시즌 초반(대형 금융주 발표)의 흐름이 시즌 전체 분위기를 좌우하는 경향이 강하다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": [], "topic": "earnings", "section_title": "미국 어닝 시즌 패턴 분석", "impact": "neutral", "event_type": "earnings", "market_event": true}
+    },
+    {
+      "text": "## VIX와 리스크온·오프 환경 판단\nVIX(CBOE 변동성 지수)가 20 이하이면 리스크온 환경으로 성장주·신흥국 자산에 우호적이며, 20을 상회하면 리스크오프로 방어주·달러·금으로 수요가 이동한다. VIX가 30 이상으로 급등하면 역발상 매수 기회를 의미하는 경우가 많으며, 역사적으로 VIX 40+ 진입 후 6개월 내 S&P500 평균 수익률이 높았다. 옵션 스큐(풋/콜 비율)가 VIX보다 앞서 헤지 수요를 반영하므로 함께 모니터링해야 한다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "us", "tickers_mentioned": [], "topic": "market_structure", "section_title": "VIX와 리스크온·오프 환경 판단", "impact": "neutral", "event_type": "market", "market_event": true}
+    },
+    {
+      "text": "## S&P500 섹터 로테이션 패턴\n금리 인하 초기에는 유틸리티·리츠·헬스케어 등 채권 대체 섹터가 먼저 반응하며 선행 상승한다. 경기 회복 확인 후에는 금융·산업재·소재 등 경기민감 섹터로 수급이 이동한다. AI 투자 사이클이 장기화되면서 기술 섹터가 금리 인하 수혜와 실적 성장 모멘텀을 동시에 누리는 이례적 국면이 이어지고 있다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "us", "tickers_mentioned": [], "topic": "market_structure", "section_title": "S&P500 섹터 로테이션 패턴", "impact": "neutral", "event_type": "market", "market_event": true}
+    },
+    {
+      "text": "## GLP-1 비만치료제 시장과 헬스케어\nNovo Nordisk(NVO)의 Ozempic·Wegovy, Eli Lilly(LLY)의 Mounjaro·Zepbound가 비만·당뇨 치료제 시장을 급격히 확장하고 있다. GLP-1 시장은 2030년까지 1,500억 달러 규모로 성장할 전망으로 두 회사의 생산 능력 확충 투자가 핵심 모멘텀이다. GLP-1 약물의 심혈관·신장 질환 적응증 확대로 처방 범위가 넓어지면서 장기 성장 가시성이 높아지고 있다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "us", "tickers_mentioned": ["NVO", "LLY"], "topic": "healthcare", "section_title": "GLP-1 비만치료제 시장과 헬스케어", "impact": "bullish", "event_type": "sector", "market_event": true}
+    },
+    {
+      "text": "## 일본 BOJ 정책과 엔 캐리 트레이드\n일본은행(BOJ)이 금리를 인상하면 엔화 강세와 함께 저금리 엔화를 빌려 고수익 자산에 투자한 캐리 트레이드가 일시적으로 청산된다. 2024년 8월 BOJ 금리 인상 직후 전 세계 위험자산이 급락한 사례처럼, BOJ 정책 전환은 글로벌 유동성에 즉각적인 충격을 줄 수 있다. BOJ 금리 인상 신호가 나타나면 엔/달러 환율 하락과 신흥국 증시 변동성 확대를 선제적으로 대비해야 한다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "us", "tickers_mentioned": [], "topic": "macro", "section_title": "일본 BOJ 정책과 엔 캐리 트레이드", "impact": "bearish", "event_type": "macro", "market_event": true}
     }
   ]
 }

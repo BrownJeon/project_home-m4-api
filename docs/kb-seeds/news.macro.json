@@ -21,6 +21,46 @@
     {
       "text": "## VIX 안정세 vs 정책 불확실성\n2026년 4월 VIX 지수 14대로 진입, 2024년 말 이후 최저. 시장 표면적 공포감은 낮으나 BOJ 추가 인상 시사·중동 리스크·CPI 반등이 누적된 위험 요인. 옵션 스큐는 헤지 수요 증가 시사.",
       "metadata": {"date": "2026-04-22", "source": "CBOE", "region": "global", "topic": "volatility", "section_title": "VIX 안정세 vs 정책 불확실성", "impact": "low-volatility", "event_type": "VIX"}
+    },
+    {
+      "text": "## 미·중 무역 갈등과 글로벌 공급망 재편\n미·중 관세 전쟁 심화로 중간재 의존도가 높은 한국·대만 제조업의 공급망 불확실성이 확대된다. 미국의 대중 관세 인상과 중국의 희토류·핵심 광물 수출 통제 맞대응은 글로벌 제조업 원가를 구조적으로 높이는 요인이다. 공급망 재편 과정에서 베트남·인도·멕시코 등 대체 제조 거점으로의 생산 이전이 가속화되어 한국 기업의 해외 현지 생산 비중도 증가하고 있다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "global", "topic": "macro", "section_title": "미·중 무역 갈등과 글로벌 공급망 재편", "impact": "bearish", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 글로벌 채권 금리와 주식 밸류에이션\n미국 10년물 국채 금리가 4.5%를 초과하면 주식 할인율 상승으로 성장주 밸류에이션 부담이 급격히 커진다. 반대로 4% 이하로 복귀하면 PER 기반 성장주 재평가 국면이 진행되며 테크·바이오 섹터가 선반등한다. 채권과 주식의 상관관계 변화(주식·채권 동반 하락)는 전통적 60/40 포트폴리오의 리스크 헤지 효과를 약화시킨다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "global", "topic": "macro", "section_title": "글로벌 채권 금리와 주식 밸류에이션", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 원자재 슈퍼사이클과 신흥국 교역조건\n구리·리튬·니켈은 EV 전환과 AI 데이터센터 전력 인프라 수요로 구조적 수요 증가가 예상되는 반면 공급 확대에는 5~10년이 소요된다. 원자재 가격 급등 시 한국·대만 등 원자재 수입국의 교역조건이 악화되어 경상수지 흑자 폭이 축소된다. 반면 리튬·구리 생산국(칠레·호주·콩고)은 수출 수익 증가로 통화 강세와 국부 증가가 동반된다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "global", "topic": "macro", "section_title": "원자재 슈퍼사이클과 신흥국 교역조건", "impact": "bullish", "event_type": "sector", "market_event": true}
+    },
+    {
+      "text": "## 지정학 리스크와 원유 가격 급등 시나리오\n중동 긴장 고조 또는 호르무즈 해협 봉쇄 위기 시 유가가 배럴당 120달러 이상으로 급등하는 시나리오에서 항공·운송·화학·정유 업체의 원가 부담이 급증한다. 에너지 가격 급등은 글로벌 인플레이션을 재점화해 중앙은행의 금리 인하 경로를 다시 막는 이중 충격 구조가 된다. 원유 수입 의존도가 높은 한국 경제는 유가 100달러 이상에서 경상수지 적자 전환 위험이 높아진다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "global", "topic": "macro", "section_title": "지정학 리스크와 원유 가격 급등 시나리오", "impact": "bearish", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 중국 경기 부양과 신흥국 수혜\n중국 정부의 대규모 인프라·부동산 부양책은 철강·화학·기계·중간재 수요를 급증시켜 한국·호주·브라질 등 대중 수출 의존 국가에 직접 수혜를 가져다준다. 역대 중국 부양책 사이클에서 KOSPI는 평균 3개월 내 +8~15% 상승한 패턴이 관찰된다. 부양책 효과의 지속성이 관건이며 부동산 부채 구조조정과 병행될 경우 단기 반등에 그칠 수 있다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "global", "topic": "macro", "section_title": "중국 경기 부양과 신흥국 수혜", "impact": "bullish", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## IMF 글로벌 성장 전망과 신흥국 분화\nIMF는 2026년 글로벌 성장률을 3.1%로 전망하며 선진국(미국·유럽)의 연착륙과 일부 신흥국의 외채 부담 심화로 분화가 진행될 것으로 분석했다. 한국은 반도체 수출 회복과 수출 다변화로 선진국 대비 상대적으로 견조한 성장 궤적을 유지하고 있다. 아르헨티나·이집트·파키스탄 등 외채 취약 신흥국의 디폴트 리스크가 잠재적 전염 효과를 가져올 수 있어 주의가 필요하다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "global", "topic": "macro", "section_title": "IMF 글로벌 성장 전망과 신흥국 분화", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## ESG·탄소세 규제와 산업 재편\nEU의 탄소국경조정메커니즘(CBAM)이 2026년부터 본격 적용되어 탄소 집약도 높은 철강·알루미늄·시멘트·화학 제품의 EU 수출 시 탄소 비용을 부담하게 된다. 한국 제조업 수출의 EU 비중이 약 10%이며, CBAM 적용 대상 품목이 포함될 경우 POSCO·현대제철·LG화학 등의 수출 경쟁력 타격이 예상된다. 탄소세 부담을 줄이기 위한 그린 수소·전기로 전환 투자가 중장기 설비투자 사이클을 촉발시킨다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "global", "topic": "macro", "section_title": "ESG·탄소세 규제와 산업 재편", "impact": "neutral", "event_type": "policy", "market_event": true}
+    },
+    {
+      "text": "## 반도체 수출 통제와 기술 패권 경쟁\n미국·네덜란드·일본이 공조한 첨단 반도체 장비 대중 수출 통제로 ASML의 EUV 장비 및 어플라이드 머티리얼즈·램 리서치의 일부 장비가 중국에 공급되지 않는다. 중국은 내재화를 위해 10년 이상의 개발 기간이 필요하며, 그 사이 한국·대만 파운드리와 메모리 업체들이 공급 공백을 메우는 구조적 수혜를 누린다. 기술 패권 경쟁이 장기화될수록 글로벌 반도체 투자 사이클이 각국 정부 보조금과 맞물려 과잉 투자 위험도 동반 증가한다.",
+      "metadata": {"date": "2026-05-01", "source": "WSJ", "region": "global", "topic": "macro", "section_title": "반도체 수출 통제와 기술 패권 경쟁", "impact": "neutral", "event_type": "policy", "market_event": true}
+    },
+    {
+      "text": "## 글로벌 인플레이션 구조 변화\n상품(goods) 인플레이션은 공급망 정상화와 수요 둔화로 안정되고 있지만 서비스 인플레이션은 임금 상승과 주거비 고착화로 쉽게 내려오지 않는 이중 구조가 형성됐다. 서비스 인플레이션의 고착은 주요국 중앙은행의 금리 인하 속도를 제약하여 경기 회복 속도를 늦추는 요인이 된다. AI 기술 도입에 따른 생산성 향상이 서비스 인플레이션을 구조적으로 낮출 가능성이 제기되고 있어 2~3년 후 물가 경로의 불확실성이 크다.",
+      "metadata": {"date": "2026-05-01", "source": "Reuters", "region": "global", "topic": "macro", "section_title": "글로벌 인플레이션 구조 변화", "impact": "neutral", "event_type": "macro", "market_event": true}
+    },
+    {
+      "text": "## 신흥국 통화 위기와 자본 이탈 리스크\n달러 강세가 장기화될 경우 외채 비중이 높은 신흥국에서 통화 가치 급락과 외채 상환 부담 증가가 동시에 발생하는 트윈 위기 가능성이 높아진다. 한국은 외환보유고 4,000억 달러 이상과 경상수지 흑자 구조로 외화 유동성 위기 가능성이 낮으나, 글로벌 신흥국 리스크 오프 국면에서 외국인 주식 순매도 압력을 받는 취약성은 여전히 존재한다. 신흥국 위기 발생 시 한국 원화는 안전 신흥국으로 상대적 강세를 보이는 반면 KOSPI는 선진국 투자자의 EM 전체 비중 축소 영향을 받는다.",
+      "metadata": {"date": "2026-05-01", "source": "Bloomberg", "region": "global", "topic": "macro", "section_title": "신흥국 통화 위기와 자본 이탈 리스크", "impact": "bearish", "event_type": "macro", "market_event": true}
     }
   ]
 }

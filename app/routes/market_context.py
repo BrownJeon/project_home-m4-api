@@ -16,9 +16,17 @@ from pydantic import BaseModel, Field
 from .. import kb, ollama_client, store
 from ..auth import require_admin, require_api_key
 from ..config import get_settings
-from ..prompts import market_context as mc_prompt
-
 router = APIRouter()
+
+
+def _get_prompt_module(market: str):
+    """market 파라미터에 따라 적절한 프롬프트 모듈 반환."""
+    if market == "domestic":
+        from ..prompts import kr_market_context
+        return kr_market_context
+    else:  # overseas, crypto
+        from ..prompts import us_market_context
+        return us_market_context
 
 # ---------- 공통 헬퍼 ----------
 
@@ -129,6 +137,7 @@ async def get_market_context(
             pass
 
     # Ollama LLM 호출
+    mc_prompt = _get_prompt_module(req.market)
     messages = [
         {"role": "system", "content": mc_prompt.SYSTEM},
         {"role": "user", "content": mc_prompt.build_user_prompt(news_items, req.market)},
