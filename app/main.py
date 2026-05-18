@@ -3,11 +3,21 @@
 uvicorn 기동:
   uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 """
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import ollama_client
 from .config import get_settings
 from .routes import admin, analyze, chat, dataset, embed, finetune, health, kb, market_context
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await ollama_client.init_client()
+    yield
+    await ollama_client.close_client()
 
 
 def create_app() -> FastAPI:
@@ -15,6 +25,7 @@ def create_app() -> FastAPI:
         title="home-m4-api",
         version="0.1.0",
         description="Mac M4 AI Hub — Ollama wrapper + per-project API key auth + KB(RAG).",
+        lifespan=lifespan,
     )
 
     # 내부망 + Authelia 통과 외부 호출만 받음 — 모든 origin 허용
