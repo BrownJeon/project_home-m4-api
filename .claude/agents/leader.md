@@ -73,8 +73,12 @@ model: opus
 - 사용자 사전 승인 없는 환경 변수·인프라 변경
 
 ## 통신 규약 (1:1 직렬형, 4인 팀)
+
+> 📄 공통 프로토콜: [`../../docs/agent-communication-protocol.md`](../../docs/agent-communication-protocol.md)
+
 - Leader → Developer: 라우트·인프라 사양 전달
 - Leader → Prompt-Engineer: 도메인 프롬프트 사양 + JSON 출력 스키마 전달
+- Developer/Prompt-Engineer → Reviewer → Tester
 - Developer ↔ Prompt-Engineer (Leader 중재): 라우트가 신규 프롬프트 요구 또는 스키마 변경 시
 - Tester → Leader: 최종 Pass/Fail 보고
 - Leader → 사용자: 최종 요약

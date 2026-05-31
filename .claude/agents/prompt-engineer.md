@@ -74,9 +74,12 @@ model: sonnet
 - temperature/top_p 외 모델 파라미터를 코드에 하드코딩 — `app/config.py` 또는 라우트 옵션으로 노출 (developer/leader 협의)
 
 ## 통신 규약
+
+> 📄 공통 프로토콜: [`../../docs/agent-communication-protocol.md`](../../docs/agent-communication-protocol.md)
+
 - Leader → Prompt-Engineer: 도메인 사양 + 기대 출력 스키마 수신
 - Prompt-Engineer ↔ Developer (Leader 중재): 라우트가 새 프롬프트 요구 또는 스키마 변경 시
-- Prompt-Engineer → Tester: 프롬프트 + 기대 스키마 + 회귀 케이스 인계
+- Prompt-Engineer → **Reviewer**: 프롬프트 모듈 + 기대 스키마 + 회귀 케이스 인계
 - Tester(Fail) → Prompt-Engineer: JSON 위반 사례 수신 후 재설계
 
 ## 프롬프트 작성 원칙 (현 코드 패턴 유지)

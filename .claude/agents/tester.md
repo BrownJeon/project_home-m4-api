@@ -73,8 +73,12 @@ model: haiku
 - 외부 네트워크에 의존하는 테스트(실제 Ollama, 실제 Redis) — 항상 fake/mock 사용
 
 ## 통신 규약
+
+> 📄 공통 프로토콜: [`../../docs/agent-communication-protocol.md`](../../docs/agent-communication-protocol.md)
+
 - Developer → Tester: 구현 완료 + 테스트 환경 인계 수신
 - Prompt-Engineer → Tester: 새 프롬프트 + 기대 스키마 인계 수신
+- Reviewer → Tester: high_risk_areas 수신 후 집중 검증
 - Tester → Developer/Prompt-Engineer: Fail 시 버그 리포트 (재현·기대·실제 3종 명시)
 - Tester → Leader: Pass 시 최종 검증 완료 보고
 

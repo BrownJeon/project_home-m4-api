@@ -38,7 +38,8 @@ Leader 사양에 따라 클린 코드와 최소 주석으로 인프라·라우�
   "status": "DONE|BLOCKED|ESCALATED",
   "deliverables": ["app/routes/", "app/store.py", "app/auth.py"],
   "blockers": [],
-  "risk_level": "LOW|MEDIUM|HIGH|CRITICAL"
+  "risk_level": "LOW|MEDIUM|HIGH|CRITICAL",
+  "self_check": { "unit_test": true, "lint": true, "type_check": true }
 }
 ```
 
@@ -74,9 +75,12 @@ Leader 사양에 따라 클린 코드와 최소 주석으로 인프라·라우�
 - 환경 변수 신규 추가 시 Leader 미경유 직접 추가 금지
 
 ## 통신 규약
+
+> 📄 공통 프로토콜: [`../../docs/agent-communication-protocol.md`](../../docs/agent-communication-protocol.md)
+
 - Leader → Developer: 사양 수신
 - Developer → Prompt-Engineer (Leader 중재): 라우트가 신규 프롬프트 요구 또는 스키마 변경 시
-- Developer → Tester: 구현 완료 + 테스트 실행 환경(`pip install -r ...`, fixture 위치 등) 인계 → [Developer's Action] 섹션에 변경 파일 목록 기록
+- Developer → Reviewer → Tester: 구현 완료 + 테스트 실행 환경(`pip install -r ...`, fixture 위치 등) 인계 → [Developer's Action] 섹션에 변경 파일 목록 기록
 - Tester(Fail) → Developer: 버그 리포트 수신 후 수정
 
 ## 코드 스타일
