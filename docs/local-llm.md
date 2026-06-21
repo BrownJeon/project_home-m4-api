@@ -29,9 +29,12 @@
 
 | 모델 | 파라미터 | 용도 | 메모리(추정) | 컨텍스트 | JSON 안정성 | 평균 지연(M4) |
 |---|---|---|---|---|---|---|
-| `llama3:8b` | 8B | 기본 chat/generate, 빠른 분석 | ~5GB | 8K | 보통 | TBD |
+| `llama3.1:8b` ⭐ default | 8B | 기본 chat/generate, 빠른 분석 | ~5GB | **128K** | 양호 | TBD |
 | `llama3.3` | 70B | 복잡한 추론, 시그널 평가 | ~40GB | 128K | 양호 | TBD |
-| `qwen2:7b` | 7B | 한국어 강함 | ~4GB | 32K | 양호 | TBD |
+| `qwen2.5:7b` | 7B | 한국어 강함 | ~4GB | 128K | 양호 | TBD |
+| ~~`llama3:8b`~~ (구 default) | 8B | **deprecated** — context 8K·구세대. `llama3.1:8b`로 교체 | ~5GB | 8K | 보통 | — |
+
+> **default chat 모델 = `llama3.1:8b`** (`OLLAMA_DEFAULT_CHAT_MODEL`). 코드 폴백([app/config.py](../app/config.py) `ollama_default_chat_model`)은 후방호환상 `llama3` 로 두되, 실 운영은 `.env` 에 `llama3.1:8b` 명시 권장. 적용 전 M4에서 `ollama pull llama3.1:8b` 필수 (미설치 시 추론 라우트 502).
 
 ### 2.2 임베딩 모델 (KB / `/v1/embed`)
 
@@ -42,7 +45,7 @@
 | `mxbai-embed-large` | 1024 | 670MB | ❌ 약함 | 보통 | 영어 최상급 |
 | `snowflake-arctic-embed2` | 1024 | 1.2GB | ✅ 양호 | 보통 | 100개+ 다국어 필요 시 |
 | `paraphrase-multilingual` | 768 | 278MB | ✅ 보통 | 빠름 | 메모리 제약 시 (품질 ↓) |
-| `llama3:8b` (chat 재활용) | 4096 | 4.7GB | ⚠️ 보통 | 매우 느림 | 비추천 (Qdrant 부하 4배) |
+| `llama3.1:8b` (chat 재활용) | 4096 | 4.7GB | ⚠️ 보통 | 매우 느림 | 비추천 (Qdrant 부하 4배) |
 
 **임베딩 모델 검증 결과 (2026-04-26 M4 실측)**:
 
@@ -155,12 +158,12 @@ output_schema = {
 ollama list
 
 # 모델 다운로드 (M4 SSD 소비)
-ollama pull llama3
-ollama pull llama3.3
+ollama pull llama3.1:8b      # ⭐ default chat — 구 llama3 대체
+ollama pull llama3.3         # 복잡 추론용 (선택)
 ollama pull nomic-embed-text
 
-# 삭제
-ollama rm llama3.2
+# 구 default 정리 (llama3.1:8b 검증 후)
+ollama rm llama3
 
 # 모델 정보
 ollama show llama3 --modelfile
@@ -503,7 +506,7 @@ curl -X POST "${M4_API_URL}/v1/dataset/upload?overwrite=true" \
 
 M4 에서 모델 pull 후 실행:
 ```bash
-ollama pull llama3:8b
+ollama pull llama3.1:8b
 ollama pull qwen2.5:14b-instruct
 ollama pull glm-4-9b-chat
 
@@ -511,6 +514,11 @@ cd ~/services/home-m4-api
 python jobs/eval_models.py
 # 결과: docs/model-eval/eval-YYYY-MM-DD.md
 ```
+
+> **base 모델 업데이트 후보 (2026-06 기준)**: 현 default `qwen2.5:14b-instruct`(2024-09) 대비
+> **Qwen3 14B 계열**이 추론·한국어에서 향상. 단 파인튜닝 base는 LoRA 툴체인 호환성·안정성이
+> 우선이므로, `jobs/eval_models.py` 후보에 추가해 **실측 검증 후** `FINETUNE_DEFAULT_BASE_MODEL` 교체 권장.
+> 즉시 변경은 비권장.
 
 평가 항목: JSON 파싱 성공률 / 응답 키 정확도 / P50·P95 지연 / reasoning 길이 / EV 공식 언급률.
 샘플 5종 정의: `jobs/eval_samples.py`
