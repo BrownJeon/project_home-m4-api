@@ -12,7 +12,9 @@ class Settings(BaseSettings):
     admin_token: str = ""
 
     ollama_base: str = "http://localhost:11434"
-    ollama_default_chat_model: str = "llama3"
+    # 기본 chat/generate 모델 — 구 llama3(8B 초판, context 8K) 대비 context 128K·추론/JSON 개선.
+    # M4에 `ollama pull llama3.1:8b` 선행 필수 (미설치 시 추론 라우트 502).
+    ollama_default_chat_model: str = "llama3.1:8b"
     ollama_default_embed_model: str = "nomic-embed-text"
 
     redis_url: str = "redis://localhost:6379/0"
