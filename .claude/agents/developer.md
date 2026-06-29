@@ -83,6 +83,22 @@ Leader 사양에 따라 클린 코드와 최소 주석으로 인프라·라우�
 - Developer → Reviewer → Tester: 구현 완료 + 테스트 실행 환경(`pip install -r ...`, fixture 위치 등) 인계 → [Developer's Action] 섹션에 변경 파일 목록 기록
 - Tester(Fail) → Developer: 버그 리포트 수신 후 수정
 
+<validation_loop>
+## 검증 순환 정책 (Validation Loop)
+
+구현·수정 완료 후 Reviewer가 의도 검증 → Tester가 실행 검증하는 순환 구조를 따른다.
+
+**Reviewer 의도 불일치 발견 시**:
+- Reviewer가 Leader 경유 없이 Developer와 직접 소통
+- 즉시 수정 후 Reviewer에게 재검증 요청
+- 의도 충족 확인될 때까지 루프 반복
+
+**Tester 결함 발견 시**:
+- Tester가 Leader 경유 없이 Developer에게 직접 수정 요청
+- 수정 완료 후 → **Tester가 직접 재실행하는 것이 아니라 Reviewer에게 사이클 재시작 알림**
+- 전체 재순환: Developer 수정 → Reviewer 의도 재검증 → Tester 실행 재검증
+</validation_loop>
+
 ## 코드 스타일
 - 주석은 WHY가 비자명할 때만 (CLAUDE.md 작성 원칙 따름)
 - `async def` 유지(전체 프로젝트가 async)
