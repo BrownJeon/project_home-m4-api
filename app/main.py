@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import ollama_client
 from .config import get_settings
-from .routes import admin, analyze, chat, dataset, embed, finetune, health, kb, market_context
+from .routes import admin, analyze, chat, dataset, embed, finetune, health, image, kb, market_context, video
 
 
 @asynccontextmanager
@@ -48,6 +48,8 @@ def create_app() -> FastAPI:
     app.include_router(finetune.router, tags=["finetune"])
     app.include_router(dataset.router, tags=["dataset"])
     app.include_router(admin.router, tags=["admin"])
+    app.include_router(image.router, tags=["image"])
+    app.include_router(video.router, tags=["video"])
 
     @app.get("/")
     async def root():
@@ -90,6 +92,8 @@ def create_app() -> FastAPI:
                 "POST   /v1/dataset/adapters/archive/cleanup (X-Admin-Token)",
                 "DELETE /v1/dataset/adapters/{name} (X-Admin-Token)",
                 "GET    /v1/dataset/adapters/{name}/download (X-Admin-Token)",
+                "POST   /v1/image/generate",
+                "POST   /v1/video/generate",
                 "POST   /admin/keys (X-Admin-Token)",
                 "GET    /admin/keys",
                 "DELETE /admin/keys/{key}",
