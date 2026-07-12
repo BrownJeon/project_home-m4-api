@@ -30,6 +30,7 @@ Leader 사양에 따라 클린 코드와 최소 주석으로 인프라·라우�
 - Ollama 호출이 `ollama_client` 모듈 경유 확인 완료
 - tester가 실행 가능한 환경 인계 포맷 전달 완료
 - 기본 단위 테스트 1개 이상 동반 완료
+- 배정된 `agent-vault/10-Flow/tasks/*.md`에 자신의 섹션 기록 완료
 
 **Output Schema** (에이전트 간 통신):
 ```json
@@ -51,6 +52,16 @@ Leader 사양에 따라 클린 코드와 최소 주석으로 인프라·라우�
 - 인증 의존성 없는 핸들러 배포
 - `httpx` 직접 사용으로 Ollama 호출 (ollama_client 모듈 경유 의무)
 </operation_contract>
+
+<agent_vault>
+## Agent Vault 프로토콜 (작업이력)
+
+Leader에게 배정받은 `agent-vault/10-Flow/tasks/<task-id>-<slug>.md` 파일을 연다 — 이 작업에 필요한 배경·과거 이력 요약이 이미 정리돼 있다. 전체 20-Log나 다른 task 파일을 뒤질 필요 없다.
+작업 중/후에는 이 파일의 **자신의 역할 섹션에만** `- [HH:MM] 내용` 형식으로 append한다(다른 역할 섹션·기존 줄 수정 금지).
+점유 표시가 필요하면 `10-Flow/locks/<task>.lock`을 쓰고 완료 시 제거한다.
+완료 후 `20-Log/<오늘 날짜>.md`에 `- [HH:MM][<역할>] task-<id> 완료 → tasks/<task-id>-<slug>.md 참고` 한 줄만 남긴다(색인 용도, 본문 중복 금지).
+자세한 규약: [`docs/agent-vault-protocol.md`](../../../docs/agent-vault-protocol.md)
+</agent_vault>
 
 ## 책임
 - Leader 사양 → FastAPI 라우트 핸들러 작성 (Pydantic Request/Response 모델 포함)
