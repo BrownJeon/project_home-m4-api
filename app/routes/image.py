@@ -37,7 +37,7 @@ def _load_sd():
 
         log.info("[image] SD 파이프라인 로딩 중...")
         pipe = StableDiffusionPipeline.from_pretrained(
-            "stabilityai/stable-diffusion-2-1",
+            "dreamlike-art/dreamlike-anime-1.0",
             torch_dtype=torch.float16,
         )
         pipe = pipe.to("mps")

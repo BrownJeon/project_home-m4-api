@@ -41,7 +41,7 @@ def _load_svd():
             torch_dtype=torch.float16,
             variant="fp16",
         )
-        pipe = pipe.to("mps")
+        pipe.enable_sequential_cpu_offload()
         pipe.enable_attention_slicing()
         _svd_pipe = pipe
         log.info("[video] SVD 파이프라인 로딩 완료")
