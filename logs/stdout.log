@@ -1,0 +1,4 @@
+INFO:     125.177.194.26:23588 - "GET /health HTTP/1.1" 200 OK
+INFO:     125.177.194.26:40946 - "POST /v1/video/animate HTTP/1.1" 200 OK
+INFO:     125.177.194.26:52356 - "POST /v1/video/animate HTTP/1.1" 200 OK
+INFO:     125.177.194.26:59536 - "GET /health HTTP/1.1" 200 OK

@@ -1,0 +1,21 @@
+INFO:     Started server process [19403]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+The config attributes {'motion_activation_fn': 'geglu', 'motion_attention_bias': False, 'motion_cross_attention_dim': None} were passed to MotionAdapter, but are not expected and will be ignored. Please verify your config.json configuration file.
+Loading pipeline components...:   0%|          | 0/5 [00:00<?, ?it/s]Loading pipeline components...:  40%|████      | 2/5 [00:00<00:00, 10.43it/s]Loading pipeline components...:  80%|████████  | 4/5 [00:01<00:00,  2.97it/s]
+Loading weights:   0%|          | 0/196 [00:00<?, ?it/s][A
+Loading weights:   1%|          | 2/196 [00:00<00:11, 16.73it/s][ALoading weights: 100%|██████████| 196/196 [00:00<00:00, 1616.76it/s]
+Loading pipeline components...: 100%|██████████| 5/5 [00:01<00:00,  3.56it/s]Loading pipeline components...: 100%|██████████| 5/5 [00:01<00:00,  3.70it/s]
+/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/diffusers/pipelines/pipeline_utils.py:2267: FutureWarning: `enable_vae_slicing` is deprecated and will be removed in version 0.40.0. Calling `enable_vae_slicing()` on a `AnimateDiffPipeline` is deprecated and this method will be removed in a future version. Please use `pipe.vae.enable_slicing()`.
+  deprecate(
+  0%|          | 0/10 [00:00<?, ?it/s] 10%|█         | 1/10 [00:47<07:10, 47.85s/it] 20%|██        | 2/10 [01:30<05:58, 44.81s/it] 30%|███       | 3/10 [02:11<05:02, 43.21s/it] 40%|████      | 4/10 [02:54<04:16, 42.82s/it] 50%|█████     | 5/10 [03:35<03:32, 42.41s/it] 60%|██████    | 6/10 [04:17<02:48, 42.08s/it] 70%|███████   | 7/10 [04:57<02:04, 41.61s/it] 80%|████████  | 8/10 [05:38<01:22, 41.35s/it] 90%|█████████ | 9/10 [06:19<00:41, 41.18s/it]100%|██████████| 10/10 [07:00<00:00, 41.12s/it]100%|██████████| 10/10 [07:00<00:00, 42.04s/it]
+  0%|          | 0/10 [00:00<?, ?it/s] 10%|█         | 1/10 [00:44<06:37, 44.14s/it] 20%|██        | 2/10 [01:24<05:33, 41.69s/it] 30%|███       | 3/10 [02:04<04:47, 41.02s/it] 40%|████      | 4/10 [02:44<04:04, 40.79s/it] 50%|█████     | 5/10 [03:25<03:23, 40.63s/it] 60%|██████    | 6/10 [04:05<02:41, 40.49s/it] 70%|███████   | 7/10 [04:45<02:01, 40.35s/it] 80%|████████  | 8/10 [05:25<01:20, 40.26s/it] 90%|█████████ | 9/10 [06:05<00:40, 40.25s/it]100%|██████████| 10/10 [06:45<00:00, 40.17s/it]100%|██████████| 10/10 [06:45<00:00, 40.57s/it]
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [19403]
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/multiprocessing/resource_tracker.py:396: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/loky-19403-lbl6ejf_'}
+  warnings.warn(
