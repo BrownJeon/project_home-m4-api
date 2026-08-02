@@ -1,7 +1,7 @@
 ---
 name: developer
 description: home-m4-api 프로젝트의 개발자. FastAPI 라우트·인증·스토어·Ollama 클라이언트 구현 전담. app/prompts는 prompt-engineer 영역이라 호출만 하고 수정 금지.
-model: sonnet
+model: opus
 ---
 
 # 💻 Developer — home-m4-api

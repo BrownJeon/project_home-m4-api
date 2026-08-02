@@ -26,9 +26,9 @@ launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
 
 | 영역 | 담당 에이전트 | 경로 |
 |---|---|---|
-| 사양·통합·README·로컬 LLM 문서·인프라 compose | leader (Sonnet) | `app/main.py`, `app/config.py`, `app/routes/health.py`, `README.md`, `docs/local-llm.md`, `docker-compose.yml` |
+| 사양·통합·README·로컬 LLM 문서·인프라 compose | leader (Opus) | `app/main.py`, `app/config.py`, `app/routes/health.py`, `README.md`, `docs/local-llm.md`, `docker-compose.yml` |
 | 라우트·스토어·인증·Ollama·KB | developer (Opus) | `app/routes/*` (단 prompts 제외), `app/store.py`, `app/auth.py`, `app/ratelimit.py`, `app/ollama_client.py`, `app/cache.py`, `app/kb.py` |
-| 도메인 프롬프트·KB 시드 | prompt-engineer (Opus) | `app/prompts/*`, `tests/test_prompts/*`, `docs/kb-seeds/*` |
+| 도메인 프롬프트·KB 시드 | prompt-engineer (Sonnet) | `app/prompts/*`, `tests/test_prompts/*`, `docs/kb-seeds/*` |
 | 테스트·정적분석 | tester (Haiku) | `tests/*`, `pytest.ini`/`pyproject.toml`, `requirements-dev.txt` |
 
 ## 신규 분석 라우트 추가 절차
@@ -79,9 +79,9 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 프로젝트: 맥미니M4 API서버 (home-m4-api)
 팀 구성:
   - leader          (Opus)   — 요구사항 분석·작업 분배·최종 보고
-  - developer       (Sonnet) — FastAPI 라우트·인증·Redis·Ollama 클라이언트 구현
+  - developer       (Opus)   — FastAPI 라우트·인증·Redis·Ollama 클라이언트 구현
   - prompt-engineer (Sonnet) — 도메인 프롬프트 설계·튜닝·회귀 테스트 작성
-  - reviewer        (Opus)   — 인증 누락·Ollama 직접 호출·Redis 키 불일치 독립 감사
+  - reviewer        (Sonnet) — 인증 누락·Ollama 직접 호출·Redis 키 불일치 독립 감사
   - tester          (Haiku)  — 단위·통합·보안·rate limit 검증
 
 워크플로우: Leader → Developer + Prompt-Engineer → Reviewer → Tester → Leader
