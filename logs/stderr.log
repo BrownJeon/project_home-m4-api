@@ -19,3 +19,1117 @@ INFO:     Application shutdown complete.
 INFO:     Finished server process [19403]
 /opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/multiprocessing/resource_tracker.py:396: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/loky-19403-lbl6ejf_'}
   warnings.warn(
+INFO:     Started server process [32205]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Started server process [34914]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Started server process [35757]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [35757]
+INFO:     Started server process [37397]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [37397]
+INFO:     Started server process [92465]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py:225: UserWarning: Qdrant client version 1.18.0 is incompatible with server version 1.12.4. Major versions should match and minor version difference must not exceed 1. Set check_compatibility=False to skip version check.
+  show_warning(
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.002204668}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000030375}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.000085375}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000171375}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.000082167}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000089209}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.000106}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000118209}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.000094292}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000113}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.kr_market` already exists!"},"time":0.0001265}'
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 62, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/applications.py", line 1163, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/applications.py", line 90, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/cors.py", line 88, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/routing.py", line 660, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2543, in app
+    await route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1700, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 2598, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1720, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 1239, in handle
+    await app(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 150, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 136, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 690, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/fastapi/routing.py", line 344, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/routes/market_context.py", line 243, in fetch_news
+    await kb.create_collection(collection, model="bge-m3")
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/app/kb.py", line 74, in create_collection
+    await client.create_collection(
+    ...<2 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_client.py", line 1684, in create_collection
+    return await self._client.create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<16 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/async_qdrant_remote.py", line 1926, in create_collection
+    await self.http.collections_api.create_collection(
+    ...<3 lines>...
+    )
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api/collections_api.py", line 321, in create_collection
+    return await self._build_for_create_collection(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 184, in request
+    return await self.send(request, type_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/brownjeon/NFS/homes/brownjeon/project/home-m4-api/.venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 219, in send
+    raise UnexpectedResponse.for_response(response)
+qdrant_client.http.exceptions.UnexpectedResponse: Unexpected Response: 409 (Conflict)
+Raw response content:
+b'{"status":{"error":"Wrong input: Collection `news.us_market` already exists!"},"time":0.000100458}'
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [92465]
