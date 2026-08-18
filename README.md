@@ -8,7 +8,7 @@
 
 ```
 client (X-API-Key 헤더)
-   │ http://192.168.219.163:8000  ← 내부망 (PM2 서비스)
+   │ http://192.168.219.100:8000  ← 내부망 (PM2 서비스)
    │ https://api.미라클펭귄.com    ← 외부 (Authelia + nginx)
    ▼
 FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
@@ -117,9 +117,9 @@ chmod 600 .env
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 # 다른 터미널 또는 Linux DMZ 에서
-curl http://192.168.219.163:8000/health
-curl http://192.168.219.163:8000/v1/models
-curl http://192.168.219.163:8000/health/deep
+curl http://192.168.219.100:8000/health
+curl http://192.168.219.100:8000/v1/models
+curl http://192.168.219.100:8000/health/deep
 ```
 
 ### 6) 운영 배포 — 독립 git clone + cron 워치독 + git push 자동배포
@@ -161,14 +161,14 @@ ps aux | grep "uvicorn app.main:app"   # 정확히 1개만 떠 있어야 정상
 ADMIN_TOKEN=<.env에서_복사>
 
 # 전체 컬렉션 접근 (default, 하위호환)
-curl -sX POST http://192.168.219.163:8000/admin/keys \
+curl -sX POST http://192.168.219.100:8000/admin/keys \
   -H "X-Admin-Token: ${ADMIN_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"project": "tradinginvest"}'
 
 # 컬렉션 scope 제한 (B-7 Phase 1.5 권장 — 사고 시 KB 오염 방지)
 # 예: n8n 키는 news.* 만 write
-curl -sX POST http://192.168.219.163:8000/admin/keys \
+curl -sX POST http://192.168.219.100:8000/admin/keys \
   -H "X-Admin-Token: ${ADMIN_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"project":"n8n","rpm":120,"rpd":50000,"allowed_collections":["news.*"]}'
@@ -190,7 +190,7 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 이 평문 `key` 값은 **이때만 노출**됩니다. 즉시 프로젝트의 `.env`에 저장:
 
 ```env
-AI_API_BASE=http://192.168.219.163:8000
+AI_API_BASE=http://192.168.219.100:8000
 AI_API_KEY=mk_aBcD...
 ```
 
@@ -254,7 +254,7 @@ export const ai = {
 - **Rate limit**: 분당 + 일별 (env로 default 설정, key 발급 시 override). 초과 시 429 + `Retry-After` 헤더
 - **호출 로깅**: `usage:<key>:<day>` 카운터(90일 보관). 별도 access log 필요하면 uvicorn `--access-log` 활용
 - **모델 선택**: 기본 `llama3` (8B, 빠름). 복잡한 추론은 요청 시 `model: "llama3.3"` 명시
-- **외부 노출**: nginx `api.미라클펭귄.com`은 Authelia + Authelia 통과 시에만 호출 가능. 내부 PM2 서비스는 `192.168.219.163:8000` 직접 사용 (Authelia 우회)
+- **외부 노출**: nginx `api.미라클펭귄.com`은 Authelia + Authelia 통과 시에만 호출 가능. 내부 PM2 서비스는 `192.168.219.100:8000` 직접 사용 (Authelia 우회)
 
 ## 트러블슈팅
 

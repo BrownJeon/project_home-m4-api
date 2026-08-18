@@ -1,7 +1,7 @@
 """API key 관리 endpoints. X-Admin-Token 헤더로 보호.
 
 새 프로젝트 추가 시:
-  curl -X POST http://192.168.219.163:8000/admin/keys \
+  curl -X POST http://192.168.219.100:8000/admin/keys \
     -H "X-Admin-Token: <ADMIN_TOKEN>" \
     -H "Content-Type: application/json" \
     -d '{"project": "tradinginvest"}'

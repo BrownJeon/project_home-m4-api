@@ -20,8 +20,8 @@ M4에 닿지 않는 동안 `deploy-home-m4-api.sh`의 REMOTE 블록 로직을 �
 ## 사전 확인
 
 ```bash
-ping -c 3 192.168.219.163
-ssh -o BatchMode=yes -o ConnectTimeout=6 brownjeon@192.168.219.163 'echo ok'
+ping -c 3 192.168.219.100
+ssh -o BatchMode=yes -o ConnectTimeout=6 brownjeon@192.168.219.100 'echo ok'
 ```
 `ok`가 찍히지 않으면 이 런북을 진행하지 말 것 — M4가 아직 안 켜졌거나 네트워크 문제가 남아있다는 뜻.
 
@@ -30,7 +30,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=6 brownjeon@192.168.219.163 'echo ok'
 `~/ai-api-watchdog.sh`는 지금까지 git으로 관리되지 않은 채 M4에만 존재해왔다. 이 저장소의 `scripts/ai-api-watchdog.sh`는 **네트워크 접근 불가 상태에서 T-014 로그를 근거로 재구성한 기준선**이므로, 실제 파일과 반드시 대조해야 한다.
 
 ```bash
-ssh brownjeon@192.168.219.163 'cat ~/ai-api-watchdog.sh; echo "---crontab---"; crontab -l'
+ssh brownjeon@192.168.219.100 'cat ~/ai-api-watchdog.sh; echo "---crontab---"; crontab -l'
 ```
 
 - 재기동 커맨드(uvicorn 실행 라인)가 `scripts/ai-api-watchdog.sh`와 다르면, **이 저장소 쪽을 실측값에 맞춰 수정**하고 파일 상단의 "⚠️ 기준선(baseline) 버전" 경고 주석을 지운다. `deploy-home-m4-api.sh`의 `restart_and_check()`도 동일한 커맨드로 맞춘다.
@@ -40,7 +40,7 @@ ssh brownjeon@192.168.219.163 'cat ~/ai-api-watchdog.sh; echo "---crontab---"; c
 ## 1단계 — 로컬사본을 독립 git clone으로 전환 (기존 8001 프로세스는 계속 띄운 채)
 
 ```bash
-ssh brownjeon@192.168.219.163 bash -s <<'REMOTE'
+ssh brownjeon@192.168.219.100 bash -s <<'REMOTE'
 set -eo pipefail
 cd /Users/brownjeon/home-m4-api-run
 git init -q
@@ -56,7 +56,7 @@ REMOTE
 ## 2단계 — 워치독 심볼릭 링크 교체 + crontab 확인
 
 ```bash
-ssh brownjeon@192.168.219.163 bash -s <<'REMOTE'
+ssh brownjeon@192.168.219.100 bash -s <<'REMOTE'
 ln -sf /Users/brownjeon/home-m4-api-run/scripts/ai-api-watchdog.sh ~/ai-api-watchdog.sh
 chmod +x /Users/brownjeon/home-m4-api-run/scripts/ai-api-watchdog.sh
 crontab -l
@@ -77,14 +77,14 @@ bash /home/brownjeon/.local/webhook-deploy/deploy-home-m4-api.sh
 
 실패(헬스체크 실패 → 자동 롤백까지 실패)하면 T-014의 검증된 수동 복구 커맨드로 즉시 되돌린다:
 ```bash
-ssh brownjeon@192.168.219.163 'cd /Users/brownjeon/home-m4-api-run && nohup .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 1 >>logs/stdout.log 2>>logs/stderr.log & disown'
+ssh brownjeon@192.168.219.100 'cd /Users/brownjeon/home-m4-api-run && nohup .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 1 >>logs/stdout.log 2>>logs/stderr.log & disown'
 ```
 
 ## 4단계 — StockInvest `.env` 8001 → 8000 되돌리기 (3단계 성공 직후 바로)
 
 ```bash
 # StockInvest/.env 에서:
-# AI_API_BASE=http://192.168.219.163:8001  →  http://192.168.219.163:8000
+# AI_API_BASE=http://192.168.219.100:8001  →  http://192.168.219.100:8000
 pm2 restart stockinvest --update-env
 ```
 
@@ -93,12 +93,12 @@ pm2 restart stockinvest --update-env
 1. `tail -f /home/brownjeon/.local/webhook-deploy/logs/project_home-m4-api.log` — no-op 커밋 push 후 `>>> OK` 확인
 2. TradingInvest·TheCareerMng·bjj-trainning 각각 실제 기능(매매 시그널 분석 / 이력서 요약 / 영상 생성) 1회씩 실행 — 3단계 이후 별도 조치 없이 자동 복구됐는지 확인
 3. StockInvest `/v1/chat` 정상 확인
-4. `ssh brownjeon@192.168.219.163 'ps aux | grep uvicorn'` — 정확히 1개, 포트 8000인지 확인
+4. `ssh brownjeon@192.168.219.100 'ps aux | grep uvicorn'` — 정확히 1개, 포트 8000인지 확인
 5. 의도적 실패 커밋(예: `requirements.txt`에 없는 패키지 추가)을 push해 롤백 경로 실제 동작 확인(선택, 여유 있을 때)
 
 ## 6단계 — 선택 정리
 
 ```bash
-ssh brownjeon@192.168.219.163 'sudo launchctl bootout system/com.miraclepenguin.ai-api 2>/dev/null; sudo rm -f /Library/LaunchDaemons/com.miraclepenguin.ai-api.plist'
+ssh brownjeon@192.168.219.100 'sudo launchctl bootout system/com.miraclepenguin.ai-api 2>/dev/null; sudo rm -f /Library/LaunchDaemons/com.miraclepenguin.ai-api.plist'
 ```
 (T-014 때부터 크래시루프 중이던 잔재 정리. 무해하지만 sudo 필요 — 사용자가 직접.)

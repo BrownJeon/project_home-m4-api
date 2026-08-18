@@ -42,7 +42,7 @@
 ## 키 발급
 ```bash
 ADMIN_TOKEN=<.env에서_복사>
-curl -sX POST http://192.168.219.163:8000/admin/keys \
+curl -sX POST http://192.168.219.100:8000/admin/keys \
   -H "X-Admin-Token: ${ADMIN_TOKEN}" -H "Content-Type: application/json" \
   -d '{"project": "<프로젝트명>"}'
 # 응답의 key는 한 번만 노출 — 즉시 클라이언트 .env에 저장

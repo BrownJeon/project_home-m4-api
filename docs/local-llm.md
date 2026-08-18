@@ -785,7 +785,7 @@ KB 검색 결과는 system 메시지 content 끝에 `## 참고 컨텍스트` 섹
 
 **명시 kb_collections 방식** (StockInvest 측이 직접 컬렉션 지정):
 ```bash
-curl -sX POST http://192.168.219.163:8000/v1/chat \
+curl -sX POST http://192.168.219.100:8000/v1/chat \
   -H "X-API-Key: $KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -807,7 +807,7 @@ CHAT_KB_DEFAULT_COLLECTIONS=signals.stockinvest,news.macro
 CHAT_KB_MAX_CONTEXT_CHARS=4000
 
 # StockInvest 기존 호출 그대로 — 서버에서 자동 주입
-curl -sX POST http://192.168.219.163:8000/v1/chat \
+curl -sX POST http://192.168.219.100:8000/v1/chat \
   -H "X-API-Key: $KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"llama3","messages":[{"role":"user","content":"..."}],"options":{"temperature":0.3}}'

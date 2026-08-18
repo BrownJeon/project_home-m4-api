@@ -139,7 +139,7 @@ return [{ json: { collection, item } }];
 #### HTTP Request — Upsert
 
 - Method: POST
-- URL: `http://192.168.219.163:8000/v1/kb/{{$json.collection}}/upsert`
+- URL: `http://192.168.219.100:8000/v1/kb/{{$json.collection}}/upsert`
 - Headers:
   - `X-API-Key`: n8n credential
   - `Content-Type`: application/json
