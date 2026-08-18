@@ -58,7 +58,7 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 - 개인 권한 누적: `.claude/settings.local.json` (gitignore) — 권한 승인 자동 기록
 
 ## 현재 미해결
-- **M4 로컬 실행사본(`~/home-m4-api-run`)을 rsync 사본에서 독립 git clone으로 전환하는 1회성 마이그레이션 미실행** — README.md §6 절차대로 SSH 세션에서 직접 실행 필요(Claude Code 세션은 M4로 네트워크 접근 불가). 완료 전까지는 `deploy-home-m4-api.sh`를 push해도 실제 서비스에 반영 안 됨
+- **M4 로컬 실행사본(`~/home-m4-api-run`)을 rsync 사본에서 독립 git clone으로 전환하는 1회성 마이그레이션 미실행** — 절차는 [docs/deploy-migration-runbook.md](docs/deploy-migration-runbook.md) 참조. **2026-08-18 기준 M4가 SSH로 응답하지 않아(webhook-deploy 호스트에서 시도해도 timeout) 착수조차 못한 상태** — M4 재기동/네트워크 확인이 선행 조건. 완료 전까지는 `deploy-home-m4-api.sh`를 push해도 실제 서비스에 반영 안 됨(단, 안전하게 no-op으로 실패함 — 운영 프로세스는 무사)
 - M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)
 - KB 권한 분리(키별 collection scope) 미구현 — 1차는 모든 키 모든 collection 접근 (B-7 위험·미해결)
 - 클라이언트(tradinginvest/stockinvest) 연동 미시작 (B-4) — `ai-client.ts` 에 KB 함수 추가 필요
