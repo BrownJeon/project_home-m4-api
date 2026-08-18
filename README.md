@@ -122,22 +122,32 @@ curl http://192.168.219.163:8000/v1/models
 curl http://192.168.219.163:8000/health/deep
 ```
 
-### 6) launchd 등록 (부팅 시 자동 기동)
+### 6) 운영 배포 — 독립 git clone + cron 워치독 + git push 자동배포
+
+launchd(LaunchAgent/LaunchDaemon)는 더 이상 이 서비스를 관리하지 않는다. macOS에서 **세션 없는 백그라운드 프로세스(launchd·cron 모두)는 이 저장소가 있는 NFS 마운트에 읽기·쓰기 모두 EPERM**이 나는 제약이 있어(2026-08-09~10 다운타임 복구, agent-vault T-014), 실제 서비스는 **NFS와 무관한 로컬 디스크의 독립 git clone**에서 돈다.
 
 ```bash
-mkdir -p ~/services/home-m4-api/logs
+# 최초 1회 셋업 — 이 저장소(NFS)와는 별개로, 같은 원격을 추적하는 로컬 clone을 만든다
+mkdir -p ~/home-m4-api-run && cd ~/home-m4-api-run
+git init -q
+git remote add origin http://192.168.219.154:3000/brownjeon/project_home-m4-api.git
+git fetch origin && git checkout -f -B main origin/main
 
-# plist 복사 후 <Username> 치환
-USERNAME=$(whoami)
-sed "s/<Username>/${USERNAME}/g" \
-  ~/services/home-m4-api/com.miraclepenguin.ai-api.plist \
-  > ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+python3.12 -m venv .venv
+.venv/bin/pip install -U pip && .venv/bin/pip install -r requirements.txt
 
-launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
-launchctl list | grep miraclepenguin
+cp ~/services/home-m4-api/.env .env   # ADMIN_TOKEN 등 — 이 clone에는 git으로 안 들어옴
+mkdir -p logs data/trainset data/jobs
+```
 
-# 로그 확인
-tail -f ~/services/home-m4-api/logs/stderr.log
+이후 정상 운영 흐름:
+- **git push → 자동 배포**: Gitea(`project_home-m4-api`) push 이벤트가 `webhook-deploy`(Linux DMZ 상시 구동 PM2 프로세스)로 전달되면, 이 로컬 clone에서 `git reset --hard origin/main` → `pip install` → uvicorn 재기동 → `/health` 확인까지 자동 수행된다. 실패 시 직전 커밋으로 1회 자동 롤백.
+- **cron 워치독**(`~/ai-api-watchdog.sh`, `scripts/ai-api-watchdog.sh`로 이 저장소에도 버전관리됨, crontab `* * * * *`)이 별도로 매분 `/health`를 확인해 죽어 있으면 재기동 — 배포 스크립트와는 `.deploy.lock`(macOS에 `flock`이 없으면 `mkdir` 기반 락으로 대체)으로 조율해 동시 재기동 레이스를 막는다.
+
+수동 확인·재기동이 필요하면:
+```bash
+tail -f ~/home-m4-api-run/logs/stderr.log
+ps aux | grep "uvicorn app.main:app"   # 정확히 1개만 떠 있어야 정상
 ```
 
 ---
@@ -250,7 +260,7 @@ export const ai = {
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
-| `503 ADMIN_TOKEN not configured` | `.env`의 `ADMIN_TOKEN` 누락 | `.env` 수정 + 서비스 재시작 (`launchctl unload && load`) |
+| `503 ADMIN_TOKEN not configured` | `.env`의 `ADMIN_TOKEN` 누락 | `~/home-m4-api-run/.env` 수정 + `pkill -f "uvicorn app.main:app"` 후 워치독이 1분 내 자동 재기동(또는 README §6 재기동 커맨드 수동 실행) |
 | `502 LLM returned non-JSON` | LLM이 JSON 외 텍스트 동반 출력 | 프롬프트 `temperature` 낮추기, system 프롬프트에 "JSON 외 텍스트 금지" 강조 |
 | `429 rate limit exceeded` | 분당/일별 한도 초과 | admin endpoint로 키의 `rpm/rpd` 조정 후 재발급 |
 | Ollama 연결 실패 | `OLLAMA_HOST=0.0.0.0:11434` 미설정 또는 ollama 미기동 | `brew services restart ollama` + `OLLAMA_HOST` 영속 설정 |
@@ -273,3 +283,4 @@ export const ai = {
 | 2026-04-27 | D 옵션 — prompt-engineer 첫 작업: `app/prompts/{trading_signal,news_sentiment}.py` 에 `output_schema` (JSON Schema draft-7) 추가 + `tests/test_prompts/` 39건 회귀 (147건 통과). SYSTEM 프롬프트 와 schema 동기화 검증 |
 | 2026-04-27 | Qdrant snapshot 자동 백업 — `scripts/backup_qdrant.sh` (cron 매일 04:00, 14일 보관). 복원·환경변수 가이드는 `docs/local-llm.md §9.6.1` |
 | 2026-04-27 | Phase 3 /v1/chat RAG 주입 — `kb_collections`/`kb_top_k` 요청 필드 + `kb_used` 응답 필드 추가. 자동 augment 환경변수(`CHAT_KB_AUTO_AUGMENT` 등) 도입. 테스트 59→68건 |
+| 2026-08-18 | 배포 아키텍처 전환 — launchd 폐기, `~/home-m4-api-run`(NFS와 독립된 로컬 git clone)에서 `git push` 자동배포(`webhook-deploy` + 실패 시 자동 롤백) + cron 워치독을 `.deploy.lock`으로 조율. 3주 무중단 감지 없이 서비스가 죽어있던 사고(agent-vault T-014) 재발 방지. 포트는 8000으로 통일 유지 |

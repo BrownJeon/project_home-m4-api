@@ -11,15 +11,16 @@
 | Ollama | `:11434` | `OLLAMA_HOST=0.0.0.0:11434` 영속. KB 임베딩 = `bge-m3` (한국어 default), `nomic-embed-text` (영어 전용) |
 | Redis | `:6379` | RDB persist 활성, 키·rate limit·usage·KB 메타 영속 |
 | Qdrant | `:6333` | docker compose, `restart: unless-stopped` → 부팅 자동 복귀, 볼륨 `~/services/qdrant_storage` |
-| 본 서비스 | `:8000` | launchd `com.miraclepenguin.ai-api` |
+| 본 서비스 | `:8000` | `~/home-m4-api-run`(독립 git clone) + cron 워치독, git push 자동배포 |
 
 ## 기동
 ```bash
-# 개발
+# 개발 (NFS 소스에서 직접)
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-# 운영 (launchd 자동)
-launchctl load -w ~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist
+# 운영 — launchd 아님. NFS와 독립된 로컬 git clone(~/home-m4-api-run)에서
+# git push → webhook-deploy 자동배포 + cron 워치독(.deploy.lock으로 조율).
+# 상세: README.md §6
 ```
 
 ## 코드 영역 규약 (팀원별 충돌 방지)
@@ -57,7 +58,7 @@ curl -sX POST http://192.168.219.163:8000/admin/keys \
 - 개인 권한 누적: `.claude/settings.local.json` (gitignore) — 권한 승인 자동 기록
 
 ## 현재 미해결
-- M4 위에서 launchd 등록·부팅 검증 미완료 (계획 B-1)
+- **M4 로컬 실행사본(`~/home-m4-api-run`)을 rsync 사본에서 독립 git clone으로 전환하는 1회성 마이그레이션 미실행** — README.md §6 절차대로 SSH 세션에서 직접 실행 필요(Claude Code 세션은 M4로 네트워크 접근 불가). 완료 전까지는 `deploy-home-m4-api.sh`를 push해도 실제 서비스에 반영 안 됨
 - M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)
 - KB 권한 분리(키별 collection scope) 미구현 — 1차는 모든 키 모든 collection 접근 (B-7 위험·미해결)
 - 클라이언트(tradinginvest/stockinvest) 연동 미시작 (B-4) — `ai-client.ts` 에 KB 함수 추가 필요
