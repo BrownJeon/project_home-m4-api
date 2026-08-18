@@ -31,12 +31,30 @@ fi
 
 log "health check failed on :$PORT — attempting restart"
 
+stop_matching() {
+  # SIGTERM then wait for actual exit (up to 10s) before SIGKILL — must match
+  # deploy-home-m4-api.sh exactly, see its comment (found via local dry-run
+  # testing 2026-08-18: blind pkill+sleep raced the app's lifespan shutdown).
+  local pattern="$1" pids still
+  pids=$(pgrep -f "$pattern" || true)
+  [ -z "$pids" ] && return 0
+  kill $pids 2>/dev/null || true
+  for i in $(seq 1 20); do
+    still=$(pgrep -f "$pattern" || true)
+    [ -z "$still" ] && return 0
+    sleep 0.5
+  done
+  still=$(pgrep -f "$pattern" || true)
+  [ -n "$still" ] && kill -9 $still 2>/dev/null || true
+}
+
 restart() {
   cd "$DIR"
-  pkill -f "uvicorn app.main:app.*--port $PORT" 2>/dev/null || true
-  sleep 1
+  stop_matching "uvicorn app.main:app.*--port $PORT"
+  # 200>&- : must not let the backgrounded server inherit the deploy lock's
+  # fd, or it holds flock forever — see deploy-home-m4-api.sh comment.
   nohup "$DIR/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 \
-    >>"$DIR/logs/stdout.log" 2>>"$DIR/logs/stderr.log" &
+    >>"$DIR/logs/stdout.log" 2>>"$DIR/logs/stderr.log" 200>&- &
   disown
   sleep 4
   for i in 1 2 3 4 5; do

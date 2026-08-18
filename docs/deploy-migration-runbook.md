@@ -2,6 +2,17 @@
 
 > **상태 (2026-08-18)**: NFS 소스 쪽 준비(이 문서, `.gitignore` 정리, `deploy-home-m4-api.sh` 재작성, `scripts/ai-api-watchdog.sh` 기준선 추가)는 완료·push됨(commit `fa3fbf9`). **M4(`192.168.219.163`)가 SSH로 닿지 않아 이 문서의 실행 단계는 아직 아무것도 수행되지 않았다** — `webhook-deploy` 프로세스(실제 배포를 수행하는 인프라 호스트)에서 직접 시도한 SSH도 `Connection timed out`으로 실패했다(단순 세션 네트워크 제약이 아니라 M4 자체가 응답하지 않는 상태로 추정). 이 문서는 **M4가 다시 SSH로 응답할 때** 순서대로 실행하면 된다.
 
+## 사전 검증 완료 (M4 없이, 로컬 시뮬레이션)
+
+M4에 닿지 않는 동안 `deploy-home-m4-api.sh`의 REMOTE 블록 로직을 그대로 복사해 스크래치 디렉토리에서 mock uvicorn/pip으로 반복 실행해 실제 버그 2건을 찾아 수정했다(현재 `deploy-home-m4-api.sh`·`scripts/ai-api-watchdog.sh`에 반영 완료):
+
+1. **락 파일디스크립터 상속으로 인한 영구 락**: `exec 200>"$LOCK"` 이후 `nohup uvicorn ... &`로 백그라운드 기동하면 그 자식 프로세스가 fd 200을 상속해서, 배포 스크립트 자신은 종료해도 오래 사는 uvicorn 프로세스가 계속 fd를 쥐고 있어 `flock`이 영원히 안 풀림 — 두 번째 배포부터 계속 "lock timeout"으로 실패하고 워치독도 영구히 skip. **수정**: nohup 라인에 `200>&-` 추가해 자식이 fd를 상속하지 않게 함.
+2. **pkill 직후 재기동 시 포트 경합 가능성**: `pkill` 후 고정 `sleep 1`만 하고 바로 새 프로세스를 같은 포트로 기동 — 이전 프로세스가 (특히 이 앱의 lifespan shutdown에서 Redis/Ollama client를 정리하느라) 아직 완전히 죽지 않았으면 포트 바인딩이 실패할 수 있음. **수정**: `stop_matching()` 헬퍼로 SIGTERM 후 실제로 프로세스가 사라질 때까지(최대 10초) 폴링, 그래도 안 죽으면 SIGKILL.
+
+검증한 시나리오(전부 통과): 정상 배포 → 연속 재배포(락 안 새는지) → 완전 실패(헬스체크 계속 실패) 시 롤백도 실패하면 깔끔하게 exit 1 → `git clean -fdx`가 `.venv`/`.env`/`data`/`logs`/`.deploy.lock` 실제로 보존하는지 → 워치독의 non-blocking flock이 배포 중엔 정확히 "busy"로 skip하는지 → macOS엔 `flock`이 기본 없으므로 그 경우를 강제해 `mkdir` 기반 락 폴백도 동작·정리(cleanup)까지 확인.
+
+이 검증은 로직 자체의 정확성만 확인한 것이고, **실제 M4 환경(진짜 uvicorn, 진짜 launchd/cron 부재 환경, 진짜 NFS EPERM 제약)에서의 최종 확인은 여전히 아래 단계들로 M4가 켜진 뒤에 해야 한다.**
+
 ## 왜 이 마이그레이션이 필요한가
 
 2026-08-09~10 다운타임 복구(agent-vault `T-014`) 이후 실제 서비스는 `~/home-m4-api-run`이라는 **rsync로 통째 복사된 사본**에서 돌고 있고, 포트는 임시로 8001로 바뀌어 있다. 이 상태에선 git push로 새 코드를 배포할 방법이 없다(기존 배포 스크립트는 이미 죽은 launchd 경로를 가정해서 매 push마다 실패하며 운영 프로세스를 오히려 죽이는 상태였음 — 새 `deploy-home-m4-api.sh`로 이미 교체 완료). 이 마이그레이션의 목표는 그 rsync 사본을 **독립 git clone**으로 바꿔서 `git push`가 실제로 배포를 트리거하게 만들고, 포트를 원래 표준인 8000으로 되돌리는 것이다.
