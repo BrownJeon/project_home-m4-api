@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # FastAPI 게이트웨이 헬스체크 → 다운 시 재기동하는 cron 워치독.
 #
-# ⚠️ 기준선(baseline) 버전입니다. 2026-08-09~10 다운타임 복구(agent-vault T-014) 때
-# M4 위에 직접 작성돼 지금까지 git으로 관리되지 않던 실제 운영 스크립트(~/ai-api-watchdog.sh)를
-# 이 세션은 네트워크 제약으로 원문을 확보하지 못해, T-014 로그에 남은 검증된 재기동 커맨드를
-# 기준으로 재구성했습니다. M4 SSH 접근 가능한 세션에서 실제 ~/ai-api-watchdog.sh 와 대조해
-# 차이가 있으면(특히 재기동 커맨드 자체) 반드시 이 파일 쪽을 실측값에 맞춰 고치고,
-# 이 경고 주석을 지워주세요.
+# 2026-08-19 M4 SSH 접근 회복 후 실제 ~/ai-api-watchdog.sh(git 미관리, M4 로컬 전용) 원문과 대조 완료.
+# 실측 차이 반영: uvicorn 실행은 `.venv/bin/python3.14 -m uvicorn`(직접 `.venv/bin/uvicorn` 아님),
+# 로그는 `~/ai-api-local-logs/`(리포 안 `logs/`가 아님). 원본엔 없던 lock 조율·graceful stop은
+# 신규 추가(원본은 기존 프로세스를 안 죽이고 무조건 새로 띄워, 실측 결과 죽지도 않은 프로세스
+# 옆에 좀비 프로세스가 쌓이는 게 실제로 확인됨 — PID 재사용 없이 매번 새 프로세스만 쌓이는 구조).
 #
 # 동작: 매분(cron) /health 확인 → 실패 시 uvicorn 재기동.
 # deploy-home-m4-api.sh(webhook-deploy)와 같은 락 파일(.deploy.lock)을 non-blocking으로 잡아
@@ -51,10 +50,11 @@ stop_matching() {
 restart() {
   cd "$DIR"
   stop_matching "uvicorn app.main:app.*--port $PORT"
+  mkdir -p "$HOME/ai-api-local-logs"
   # 200>&- : must not let the backgrounded server inherit the deploy lock's
   # fd, or it holds flock forever — see deploy-home-m4-api.sh comment.
-  nohup "$DIR/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 \
-    >>"$DIR/logs/stdout.log" 2>>"$DIR/logs/stderr.log" 200>&- &
+  nohup "$DIR/.venv/bin/python3.14" -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 \
+    >>"$HOME/ai-api-local-logs/stdout.log" 2>>"$HOME/ai-api-local-logs/stderr.log" < /dev/null 200>&- &
   disown
   sleep 4
   for i in 1 2 3 4 5; do

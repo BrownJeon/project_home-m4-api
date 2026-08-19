@@ -8,7 +8,7 @@ tags:
 
 ## 지금 상태
 
-**🔴 진행 중(차단) — 2026-08-18 포트 8000 표준화 + git push 자동배포 구축.** → [[task-001-deploy-automation-port-8000]] 참조. NFS 소스 쪽(배포 스크립트 재작성·워치독 스크립트·마이그레이션 런북·로컬 시뮬레이션으로 검증한 버그 2건 수정)은 전부 완료·push됨. **M4가 SSH로 응답하지 않아 실제 마이그레이션(로컬 실행사본 git clone 전환 + 포트 8001→8000 전환)은 착수 못한 상태 — M4 기동 확인되는 대로 task-001 체크리스트부터 이어서 진행.**
+**✅ 완료 — 2026-08-19 포트 8000 표준화 + git push 자동배포 구축.** → [[task-001-deploy-automation-port-8000]] 참조. `~/home-m4-api-run`이 독립 git clone으로 전환됐고, 실제 서비스는 포트 8000에서 정상 동작 중(`git push` → `webhook-deploy` 자동배포 실측 성공, 실패 시 자동 롤백 포함). `com.miraclepenguin.ai-api` launchd는 unload·비활성화 처리(`~/Library/LaunchAgents/disabled-20260819/`).
 
 **🔴→✅ 2026-08-09~08-10 — AI 게이트웨이가 최소 3주(7/16~8/09) 다운돼 있던 것을 StockInvest 팀이 발견·복구.**
 
@@ -18,11 +18,8 @@ tags:
 
 **⚠️ 중요한 구조 변화 — 다음 세션은 반드시 인지할 것**: **소스(NFS, git 관리)와 실행 사본(로컬 `/Users/brownjeon/home-m4-api-run`)이 이제 분리돼 있다.** NFS 쪽 코드를 고쳐도 로컬 실행 사본에 다시 rsync하기 전까지는 반영되지 않는다. `~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist`(구, 비활성화됨, `.bak`)와 `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`(신규 시도, 등록은 됐으나 항상 실패해서 크래시루프 중 — 무해하나 `sudo launchctl bootout system/com.miraclepenguin.ai-api` + plist 삭제로 정리 권장)는 더 이상 실제 서비스를 담당하지 않는다. 상세 경위: StockInvest `agent-vault/10-Flow/tasks/T-014-favorites-ai-refresh-failure.md`.
 
-**참고(2026-08-18 진행 중)**: 포트 8000 vs 8001 불일치는 [[task-001-deploy-automation-port-8000]]에서 처리 중 — 8000을 표준으로 확정, M4 기동 확인되는 대로 실제 전환 예정.
-
 ## 다음 할 일
-- **[task-001 진행 중]** 로컬 실행사본 rsync→git clone 전환 + 포트 8001→8000 전환 + StockInvest `.env` 되돌리기 — M4 기동 대기 중, 상세 체크리스트는 [[task-001-deploy-automation-port-8000]] 참조
-- 실패 중인 `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist` 정리(sudo 필요, 무해하나 권장) — task-001 체크리스트에 포함
+- `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`(시스템 데몬 쪽 잔재) 정리 — sudo 필요, 무해하나 권장. `~/Library/LaunchAgents` 쪽은 이미 정리됨
 - `qdrant_client` "Collection already exists" 409 — 기동 시마다 트레이스백 찍힘(무해 추정이나 idempotency 처리 필요)
 - NFS(`/Users/brownjeon/NFS/...`) 세션 없는 프로세스 EPERM의 정확한 원인(TCC 메커니즘 추정) 확인은 미착수 — 필요성 낮음(우회로 해결됨)
 
