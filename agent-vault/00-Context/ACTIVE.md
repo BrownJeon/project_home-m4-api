@@ -16,10 +16,9 @@ tags:
 
 **✅ 최종 해결(2026-08-10 06:12 안정성 확인 완료)**: 실행에 필요한 파일 전체(`.venv` 802MB + `app/`+`data/`)를 **로컬 디스크 `/Users/brownjeon/home-m4-api-run`으로 복사**(rsync)하고, **cron 워치독**(`~/ai-api-watchdog.sh`, crontab `* * * * *`, 이미 있던 데일리리포트 잡과 병존)이 이 로컬 사본에서 헬스체크→재기동을 담당하도록 전환. 원래 있던 `.env` 심볼릭 링크는 애초에 로컬(`/Users/brownjeon/services/home-m4-api/.env`)이라 그대로 유지됨. 2 cron 주기 동안 플래핑 없이 안정 확인.
 
-**⚠️ 중요한 구조 변화 — 다음 세션은 반드시 인지할 것**: **소스(NFS, git 관리)와 실행 사본(로컬 `/Users/brownjeon/home-m4-api-run`)이 이제 분리돼 있다.** NFS 쪽 코드를 고쳐도 로컬 실행 사본에 다시 rsync하기 전까지는 반영되지 않는다. `~/Library/LaunchAgents/com.miraclepenguin.ai-api.plist`(구, 비활성화됨, `.bak`)와 `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`(신규 시도, 등록은 됐으나 항상 실패해서 크래시루프 중 — 무해하나 `sudo launchctl bootout system/com.miraclepenguin.ai-api` + plist 삭제로 정리 권장)는 더 이상 실제 서비스를 담당하지 않는다. 상세 경위: StockInvest `agent-vault/10-Flow/tasks/T-014-favorites-ai-refresh-failure.md`.
+**⚠️ 구조 변화(2026-08-19에 최종 정리됨)**: 소스(NFS, git 관리)와 실행 사본(`~/home-m4-api-run`, 이제 독립 git clone)은 분리돼 있다. **정정**: `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`는 T-014 당시 "launchctl bootstrap이 매번 실패한다"고 기록됐었지만, 실제로는 그 이후 어느 시점부터 `running` 상태로 계속 살아있었다 — `KeepAlive:true`라 kill해도 즉시 재기동되며, NFS 옛 경로+포트 8001로 8000 서비스와 별개로 조용히 계속 돌고 있었던 게 2026-08-19 마이그레이션 도중 실측으로 드러남(사용자가 `sudo launchctl bootout` + plist 삭제로 완전 제거, 확인 완료 — `~/Library/LaunchAgents` 쪽도 이미 정리됨). 이제 launchd는 이 서비스와 완전히 무관하다. 상세 경위: StockInvest `agent-vault/10-Flow/tasks/T-014-favorites-ai-refresh-failure.md`, 이 프로젝트 `agent-vault/10-Flow/tasks/task-001-deploy-automation-port-8000.md`.
 
 ## 다음 할 일
-- `/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`(시스템 데몬 쪽 잔재) 정리 — sudo 필요, 무해하나 권장. `~/Library/LaunchAgents` 쪽은 이미 정리됨
 - `qdrant_client` "Collection already exists" 409 — 기동 시마다 트레이스백 찍힘(무해 추정이나 idempotency 처리 필요)
 - NFS(`/Users/brownjeon/NFS/...`) 세션 없는 프로세스 EPERM의 정확한 원인(TCC 메커니즘 추정) 확인은 미착수 — 필요성 낮음(우회로 해결됨)
 

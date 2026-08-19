@@ -48,11 +48,11 @@ updated: 2026-08-19
 4. [x] `deploy-home-m4-api.sh` 실행 → 포트 8001→8000 전환 성공(`>>> OK sha=e5d7d66 port=8000`). **도중 발견**: `requirements.txt`가 Python 3.14용 사전빌드 wheel이 없는 구버전(`pydantic==2.10.3` 등)을 핀 하고 있어 최초 배포가 실패(`pydantic-core` Rust 빌드가 PyO3 3.14 미지원) — M4에 실제 설치돼 동작 중이던 버전으로 `requirements.txt` 갱신(commit `e5d7d66`) 후 재시도해 성공
 5. [x] StockInvest `.env` 8001→8000 되돌리고 `pm2 restart stockinvest --update-env` — `/api/health` 정상(`safetyStatus: green`) 확인
 6. [x] 검증 — webhook-deploy 로그 `>>> OK` 확인, `ps aux`로 8000 프로세스 정확히 1개 확인, TradingInvest/TheCareerMng/bjj-trainning은 `.env`가 이미 8000이라 별도 조치 없이 자동 복구
-7. [x] 죽은 `com.miraclepenguin.ai-api` launchd 정리 — `launchctl bootout` + plist를 `~/Library/LaunchAgents/disabled-20260819/`로 이동(단, `/Library/LaunchDaemons` 쪽 시스템 데몬은 sudo 필요해 미착수 — 낮은 우선순위, 무해)
+7. [x] 죽은 `com.miraclepenguin.ai-api` launchd 정리 — `~/Library/LaunchAgents` 쪽은 unload+`disabled-20260819/`로 이동. `/Library/LaunchDaemons` 쪽 시스템 데몬(sudo 필요)도 **사용자가 직접 `sudo launchctl bootout` + plist 삭제로 완전 제거**, `ps aux`/`launchctl list` 재확인으로 완전히 깨끗해진 것 확인(2026-08-19)
 
 **추가로 발견·수정**(이번 task 실행 중 확장): bjj-trainning의 `classVideoService.js`/`chainAiVideoGenerator.js` `AI_API_BASE` 폴백 기본값도 `:8001`→`:8000`으로 수정(commit `328fe29`, bjj-trainning repo).
 
-**미해결 관찰(비차단)**: 마이그레이션 도중 8001에 정체불명 프로세스가 간헐적으로 재생성되는 걸 관찰 — 워치독·launchd·colima·openclaw 전부 배제했고, `125.177.194.26`에서 온 활성 SSH 세션이 이 문서의 구버전(8001 대상 수동복구 명령)을 실행했을 가능성이 유력. 런북의 해당 명령을 8000으로 정정해뒀다. 8000 서비스 자체엔 영향 없었음(포트 상이, 충돌 없음). 상세: `docs/deploy-migration-runbook.md`.
+**해결됨 — 8001 미스터리 프로세스의 진짜 원인**: 마이그레이션 도중 8001에 프로세스가 계속 재생성되는 걸 관찰, 처음엔 다른 세션의 수동 개입으로 추정했으나 실측 결과 **`/Library/LaunchDaemons/com.miraclepenguin.ai-api.plist`(시스템 LaunchDaemon)가 `KeepAlive:true`로 계속 `running` 상태**였던 게 진짜 원인 — T-014는 이게 "launchctl bootstrap 매번 실패"라 기록했지만 그 이후 어느 시점부터 실제로 성공해서 계속 돌고 있었음(NFS 옛 경로 + 포트 8001 하드코딩). 사용자가 `sudo launchctl bootout` + plist 삭제로 완전 제거, `ps aux`에 8000 프로세스 1개만 남는 것까지 확인 완료. 8000 서비스 자체엔 이 기간 내내 영향 없었음(포트 상이, 충돌 없음). 상세: `docs/deploy-migration-runbook.md`.
 
 ### 참고 — 함께 발견한 사실(이번 task 범위 밖, 별도 기록)
 
@@ -66,4 +66,4 @@ M4 API 게이트웨이의 포트를 표준값인 8000으로 되돌리고, "git p
 
 작업 도중 두 가지를 추가로 발견해 고쳤습니다: (1) `requirements.txt`가 오래된 버전을 고정해놔서 최신 Python에서 배포가 실패하던 것 (2) 이미 죽었다고 알려졌던 옛 launchd 서비스가 사실은 여전히 등록된 채 계속 재시작을 시도하고 있던 것. TradingInvest·TheCareerMng·bjj-trainning은 이미 8000을 보고 있어 별도 조치 없이 자동 복구됐고, StockInvest만 설정을 8000으로 되돌려 재시작했습니다.
 
-작업 중 다른 세션이 동시에 M4에서 작업 중인 걸 발견해 잠깐 정체불명의 프로세스가 반복 생성되는 일이 있었는데, 원인으로 추정되는(제가 써둔 런북의 옛 복구 명령이 8001을 쓰고 있던 것) 부분을 정정해뒀습니다 — 실제 서비스(8000)에는 영향 없었습니다.
+작업 중 포트 8001에 정체불명의 프로세스가 계속 되살아나는 일이 있었는데, 추적해보니 T-014 때 "항상 실패한다"고 기록했던 시스템 launchd 서비스가 사실은 그 이후 계속 살아서 돌고 있었던 것이었습니다. 사용자가 직접 sudo로 완전히 제거해 지금은 8000 프로세스 하나만 깨끗하게 남았습니다 — 실제 서비스(8000)에는 이 기간 내내 영향 없었습니다.
