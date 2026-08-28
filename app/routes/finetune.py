@@ -27,9 +27,11 @@ from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from .. import ollama_client
 from ..auth import require_admin
 from ..config import get_settings
 from ..jobs import FineTuneJobRegistry
@@ -190,8 +192,12 @@ async def submit_train(req: TrainRequest) -> dict:
     reg = _registry()
     finetune_script = Path(__file__).resolve().parents[2] / "jobs" / "finetune.py"
 
+    # task-002 R3-#2: registry 호출은 동기 파일 I/O + 상태 전이 훅(_on_status_change →
+    # notify.send_telegram, 동기 httpx 5초)을 탄다. --workers 1 이라 async 라우트에서
+    # 그대로 부르면 이벤트 루프가 멈춘다. 스레드풀로 밀어낸다.
     try:
-        meta = reg.submit(
+        meta = await run_in_threadpool(
+            reg.submit,
             dataset_path=dataset_path,
             base_model=req.base_model or settings.finetune_default_base_model,
             output_name=output_name,
@@ -220,14 +226,14 @@ async def submit_train(req: TrainRequest) -> dict:
 
 @router.get("/v1/dataset/train", dependencies=[Depends(require_admin)])
 async def list_jobs() -> dict:
-    return {"jobs": _registry().list_jobs()}
+    return {"jobs": await run_in_threadpool(_registry().list_jobs)}
 
 
 @router.get("/v1/dataset/train/{job_id}", dependencies=[Depends(require_admin)])
 async def get_job(job_id: str) -> dict:
     if not re.match(r"^[a-f0-9]{6,32}$", job_id):
         raise HTTPException(status_code=422, detail="job_id 형식 오류")
-    data = _registry().get_with_log_tail(job_id)
+    data = await run_in_threadpool(_registry().get_with_log_tail, job_id)
     if not data:
         raise HTTPException(status_code=404, detail=f"job '{job_id}' 없음")
     return data
@@ -297,25 +303,25 @@ async def list_adapters(
     return {"adapters": out}
 
 
-def _ollama_delete_model(model_name: str) -> tuple[bool, str | None]:
+async def _ollama_delete_model(model_name: str) -> tuple[bool, str | None]:
     """Ollama HTTP API 로 모델 태그 삭제. (success, error_msg).
 
     404 (이미 없음) 도 성공으로 간주.
     timeout/네트워크 실패 시 graceful — (False, 메시지) 반환, 호출부가 디스크는 진행.
+
+    task-002 R3-#1: 원래 동기 httpx.Client 를 async 라우트(delete_adapter,
+    bulk_cleanup_adapters) 안에서 호출했다. uvicorn 이 --workers 1 이라 이 대기가
+    이벤트 루프 전체를 멈춰 세웠고, bulk cleanup 은 어댑터 수만큼 이를 반복했다
+    (10개면 최대 100초 동안 게이트웨이 전체 정지). ollama_client 의 공용
+    AsyncClient 경유로 바꿔 await 로 양보하게 한다. graceful 계약은 그대로.
     """
-    settings = get_settings()
     try:
-        with httpx.Client(timeout=10.0) as client:
-            r = client.request(
-                "DELETE",
-                f"{settings.ollama_base.rstrip('/')}/api/delete",
-                json={"model": model_name},
-            )
-        if r.status_code in (200, 404):
-            return True, None
-        return False, f"HTTP {r.status_code}: {r.text[:200]}"
+        status_code, body = await ollama_client.delete_model(model_name)
     except (httpx.HTTPError, OSError) as e:
         return False, str(e)
+    if status_code in (200, 404):
+        return True, None
+    return False, f"HTTP {status_code}: {body[:200]}"
 
 
 # =============================================================================
@@ -510,7 +516,7 @@ async def delete_adapter(
     # 2. Ollama 태그 정리 (옵셔널)
     ollama_status: dict | None = None
     if delete_ollama:
-        ok, err = _ollama_delete_model(name)
+        ok, err = await _ollama_delete_model(name)
         ollama_status = {"deleted": ok, "error": err}
 
     return {
@@ -528,16 +534,16 @@ async def delete_job(job_id: str) -> dict:
     if not re.match(r"^[a-f0-9]{6,32}$", job_id):
         raise HTTPException(status_code=422, detail="job_id 형식 오류")
     reg = _registry()
-    data = reg.get(job_id)
+    data = await run_in_threadpool(reg.get, job_id)
     if not data:
         raise HTTPException(status_code=404, detail=f"job '{job_id}' 없음")
 
     # running/queued 이면 cancel, 그 외는 cleanup
     if data["status"] in ("queued", "running"):
-        cancelled = reg.cancel(job_id)
+        cancelled = await run_in_threadpool(reg.cancel, job_id)
         return {"ok": True, "job_id": job_id, "action": "cancelled", "data": cancelled}
 
-    deleted = reg.cleanup(job_id)
+    deleted = await run_in_threadpool(reg.cleanup, job_id)
     if not deleted:
         raise HTTPException(status_code=409, detail="cleanup 실패")
     return {"ok": True, "job_id": job_id, "action": "cleaned"}
@@ -600,7 +606,7 @@ async def bulk_cleanup_adapters(req: CleanupRequest) -> dict:
             else:  # delete
                 shutil.rmtree(d)
             if req.delete_ollama:
-                ok, err = _ollama_delete_model(d.name)
+                ok, err = await _ollama_delete_model(d.name)
                 entry["ollama_status"] = {"deleted": ok, "error": err}
             entry["ok"] = True
         except Exception as e:  # noqa: BLE001 — graceful per-item

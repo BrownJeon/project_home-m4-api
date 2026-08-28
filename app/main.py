@@ -1,7 +1,14 @@
 """home-m4-api — FastAPI entrypoint.
 
-uvicorn 기동:
-  uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+uvicorn 기동 (M4 운영 실측값 — 2026-08-28 확인):
+  uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+
+**--workers 1 은 단순한 기본값이 아니라 이 코드베이스가 의존하는 전제다.**
+단일 asyncio 이벤트 루프이므로 (a) 긴 LLM 대기는 await 로 양보돼 다른 요청을 막지 않고
+(b) 반대로 async 라우트 안의 **동기 블로킹 호출 하나가 게이트웨이 전체를 멈춘다**.
+task-002 R3 에서 finetune 라우트의 동기 httpx·notify 호출을 async/threadpool 로 밀어낸
+이유가 이것이다. workers 를 늘리면 이 전제와 app/ollama_client.py 의 단일 AsyncClient
+커넥션 풀 가정(프로세스당 max_connections=100)이 함께 달라진다 — 변경 시 재검토 필요.
 """
 from contextlib import asynccontextmanager
 
@@ -10,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import ollama_client
 from .config import get_settings
+from .errors import install_error_handlers
 from .routes import admin, analyze, chat, dataset, embed, finetune, health, image, kb, market_context, video
 
 
@@ -36,6 +44,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # task-002 R2: httpx 업스트림 예외 → 504/503/502 판별 가능한 바디.
+    # 라우트별 try/except 대신 전역 등록 — 누락 자체를 구조적으로 막는다.
+    install_error_handlers(app)
 
     app.include_router(health.router, tags=["health"])
     app.include_router(chat.router, tags=["chat"])

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -53,6 +54,11 @@ async def kb_create_collection(req: CreateCollectionRequest):
         return await kb.create_collection(req.name, model=req.model)
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
+    except httpx.HTTPError:
+        # task-002 R2: dim 측정용 Ollama 임베딩 호출 실패는 전역 핸들러(app/errors.py)가
+        # 504/503/502 로 구분한다. 여기서 502 로 뭉개면 원인 판별이 불가능하고,
+        # 예외 문자열에 내부 호스트 URL 이 실려 나간다.
+        raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"qdrant error: {e}") from e
 

@@ -18,6 +18,7 @@ from ..auth import require_api_key
 from ..config import get_settings
 from ..prompts import news_sentiment, trading_signal
 from ..store import collection_in_scope
+from .deps import llm_read_timeout
 
 router = APIRouter()
 
@@ -151,7 +152,11 @@ class TradingSignalRequest(BaseModel):
 
 
 @router.post("/v1/analyze/trading-signal")
-async def analyze_trading_signal(req: TradingSignalRequest, key_info=Depends(require_api_key)):
+async def analyze_trading_signal(
+    req: TradingSignalRequest,
+    key_info=Depends(require_api_key),
+    read_timeout: float | None = Depends(llm_read_timeout),
+):
     kb_query = f"{req.symbol} {req.side} {req.strategy} {req.indicators}"
     kb_text, kb_used = await _gather_kb_context(
         req.kb_collections, kb_query, req.kb_top_k,
@@ -164,7 +169,10 @@ async def analyze_trading_signal(req: TradingSignalRequest, key_info=Depends(req
         price=req.price, indicators=req.indicators, context=req.context,
         kb_text=kb_text,
     )
-    res = await ollama_client.chat(messages=msgs, model=req.model, options={"temperature": 0.2})
+    res = await ollama_client.chat(
+        messages=msgs, model=req.model, options={"temperature": 0.2},
+        read_timeout=read_timeout,
+    )
     content = res.get("message", {}).get("content", "")
     decision = _extract_json(content)
     return {
@@ -186,7 +194,11 @@ class NewsSentimentRequest(BaseModel):
 
 
 @router.post("/v1/analyze/news-sentiment")
-async def analyze_news_sentiment(req: NewsSentimentRequest, key_info=Depends(require_api_key)):
+async def analyze_news_sentiment(
+    req: NewsSentimentRequest,
+    key_info=Depends(require_api_key),
+    read_timeout: float | None = Depends(llm_read_timeout),
+):
     kb_query = f"{req.title} {req.body[:200]}"
     kb_text, kb_used = await _gather_kb_context(
         req.kb_collections, kb_query, req.kb_top_k,
@@ -197,7 +209,10 @@ async def analyze_news_sentiment(req: NewsSentimentRequest, key_info=Depends(req
     msgs = news_sentiment.build_messages(
         title=req.title, body=req.body, source=req.source, kb_text=kb_text,
     )
-    res = await ollama_client.chat(messages=msgs, model=req.model, options={"temperature": 0.3})
+    res = await ollama_client.chat(
+        messages=msgs, model=req.model, options={"temperature": 0.3},
+        read_timeout=read_timeout,
+    )
     content = res.get("message", {}).get("content", "")
     parsed = _extract_json(content)
     return {

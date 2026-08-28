@@ -58,6 +58,10 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 - 개인 권한 누적: `.claude/settings.local.json` (gitignore) — 권한 승인 자동 기록
 
 ## 현재 미해결
+- **[task-002, 배포 대기]** Ollama 타임아웃 계층화 + 504 구분 변경분이 **작업 트리에만 있다**(commit/push 안 함 — push 가 곧 공유 운영서버 자동배포라 사용자 승인 필요). 상세·배포 절차: [[task-002-ollama-timeout-504]]
+- **[task-002 R4 부산물, 사용자 액션 필요]** `~/services/home-m4-api/data/trainset/trainset-2026-04-27.jsonl` 이 **구동 서비스에서 안 보인다** — 구동 cwd 가 `~/home-m4-api-run` 이라 `./data/trainset` 이 다른 곳으로 풀린다. 파일 이동 필요
+- **[task-002 R4 부산물, 사용자 액션 필요]** `docs/local-llm.md §9.6.1` 이 적은 **Qdrant 자동 snapshot 백업 cron 이 M4 에 등록돼 있지 않다.** KB 벡터 자동 백업이 실제로 안 돌고 있음
+- **[미조사]** `/v1/news/fetch` 발 `redis.ConnectionError` 497건 + `FileNotFoundError` 497건이 `~/ai-api-local-logs/stderr.log` 에 누적. 현재 `/health/deep` 은 redis ok — 과거 구간 이슈로 추정되나 원인 미확인
 - M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)
 - KB 권한 분리(키별 collection scope) 미구현 — 1차는 모든 키 모든 collection 접근 (B-7 위험·미해결)
 - 클라이언트(tradinginvest/stockinvest) 연동 미시작 (B-4) — `ai-client.ts` 에 KB 함수 추가 필요
@@ -65,6 +69,7 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 - 운영 보강(`/metrics`, 구조화 로깅, nginx+Authelia) 미진행 (B-5)
 
 ## 완료
+- 2026-08-28 **task-002 — Ollama 호출 타임아웃 계층화 + 타임아웃 504 구분** (구현·감사·검증 완료, **배포 미실행**). 단일 `read=300` → 연산별(tags 15 / embed 60 / chat·generate 600 / delete 30) + `X-LLM-Read-Timeout` 헤더(상한 900) + `app/errors.py` 전역 핸들러로 504/503/502 구분. 동일계열 전수점검에서 async 라우트 내 동기 httpx 블로킹 2건·Qdrant 실효 5초·eval 하네스 60초도 함께 수정. 상세: [[task-002-ollama-timeout-504]]
 - 2026-08-19 배포 아키텍처 전환 완료 — `~/home-m4-api-run`(독립 git clone) + `git push` 자동배포(webhook-deploy, 실패 시 자동 롤백) + cron 워치독 락 조율. 포트 8000 표준 확정·전환. 상세: [docs/deploy-migration-runbook.md](docs/deploy-migration-runbook.md), [[task-001-deploy-automation-port-8000]]
 - B-2 캐시 (`app/cache.py`) — embed 라우트만 적용. `RESPONSE_CACHE_TTL=0` 기본 OFF, >0 이면 sha256 키로 적중. chat/generate/analyze는 비결정적이라 의도적으로 캐시 비대상
 - B-3 테스트 인프라 + 25건 통과 (auth/ratelimit/admin/analyze/cache/health)

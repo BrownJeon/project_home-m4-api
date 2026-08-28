@@ -19,8 +19,27 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://localhost:6379/0"
 
+    # task-002 R1: Ollama read 타임아웃 연산별 계층화.
+    # 단일 300초 공유값이 (a) 긴 chat 을 끊고 (b) 짧아야 할 /api/tags 를 300초 매달리게 해
+    # /health/deep·워치독 관측성을 망가뜨렸다. 연산 성격별로 분리한다.
+    # 메타데이터 조회(/api/tags). 여기서 오래 걸리면 Ollama 가 먹통인 것 — 빨리 실패해야 한다.
+    ollama_read_timeout_tags: float = 15.0
+    # 임베딩(/api/embeddings). 실 부하는 짧지만 bge-m3(1.2GB) 콜드 로드가 꼬리.
+    ollama_read_timeout_embed: float = 60.0
+    # 생성(/api/chat, /api/generate). VoiceVault 실측 최대 성공 220.9초 + 동일 프롬프트 6배 변동.
+    ollama_read_timeout_chat: float = 600.0
+    # 유지보수 API(/api/delete). 모델 blob unlink — 짧지만 42GB 급에서 튈 수 있다.
+    ollama_read_timeout_admin: float = 30.0
+    # 클라이언트가 X-LLM-Read-Timeout 헤더로 요청할 수 있는 read 타임아웃 상한.
+    # 클라이언트가 무한 예산으로 공유서버 슬롯을 점유하지 못하게 하는 안전장치.
+    llm_read_timeout_max: float = 900.0
+
     # Qdrant — Knowledge Base 벡터 DB. docker-compose 의 host port와 일치.
     qdrant_url: str = "http://localhost:6333"
+    # task-002 R3-#7: 미지정 시 qdrant-client 는 httpx 기본값 5초(connect/read/write/pool 전부)를
+    # 그대로 쓴다. /v1/kb/{c}/upsert 는 최대 200 point × 1024차원을 한 번에 밀어넣어 5초를 넘길 수 있다.
+    # /health/deep 의 kb.ping() 은 이 값과 무관하게 kb.py 에서 5초로 별도 제한한다.
+    qdrant_timeout: int = 30
     # KB 기본 임베딩 모델 — 한국어 RAG 우수(다국어), 1024차원, 1.2GB.
     # 영어 전용 컬렉션은 생성 시 model="nomic-embed-text" 명시 (가볍고 빠름).
     # 정책: 컬렉션별 모델은 영구 고정. 변경 시 신규 컬렉션 + 재인덱싱 필수.
@@ -37,9 +56,10 @@ class Settings(BaseSettings):
     chat_system_prompt_injection: bool = True
 
     # Phase 2: Fine-tune 학습 데이터셋 수신 디렉토리.
-    # M4 운영 시 ~/services/home-m4-api/data/trainset/ 이 실질적 위치.
-    # launchd plist WorkingDirectory 와 일치하도록 상대경로 기본값 사용.
-    # docs/local-llm.md §10 참조.
+    # task-002(2026-08-28) 정정: launchd 는 2026-08-19 에 폐기됐다. 구동 프로세스의 cwd 는
+    # ~/home-m4-api-run 이므로 이 상대경로는 ~/home-m4-api-run/data/trainset/ 으로 풀린다.
+    # (구 문서가 적던 ~/services/home-m4-api/data/trainset/ 이 아니다 — 그쪽에 남은
+    #  trainset-2026-04-27.jsonl 은 현재 구동 서비스에서 보이지 않는다. docs/local-llm.md §10.1 경고 참조)
     dataset_dir: str = "./data/trainset"
     # Phase 2.1: Dataset 업로드 안전장치 (B-7 검토 시 추가).
     # 한 파일당 최대 크기 (MB). 초과 시 413. 디스크 고갈 방어.
@@ -91,8 +111,15 @@ class Settings(BaseSettings):
     finetune_max_concurrent_jobs: int = 1
     # 큐 깊이 한계 — 초과 시에만 429 (Phase T 자동 큐잉).
     finetune_max_queued: int = 5
-    # 단일 job 타임아웃 (초). 초과 시 SIGTERM. 기본 2h.
-    finetune_max_runtime_seconds: int = 7200
+    # 단일 job 타임아웃 (초). 초과 시 SIGTERM.
+    # task-002 R3-#4 (2026-08-28): 7200(2h) → 21600(6h). "짧은 작업 기준 기본값" 계열로 판정.
+    # 근거 (3가지, 실측 학습시간 데이터는 없음 — 비대칭 손실 기반 판단):
+    #   (a) M4 는 GPU 없는 단일 호스트라 qwen2.5:14b LoRA 3 epoch 가 2h 를 넘길 개연성이 크다
+    #   (b) 오탐 SIGTERM 은 수 시간 학습을 파괴하고 반쪽 어댑터를 남기는 반면,
+    #       정탐 지연은 관리자가 수동 트리거하는 큐를 늦추는 것뿐이다 (손실이 비대칭)
+    #   (c) 이 값은 하드 타이머가 아니라 jobs.py _refresh() 폴링 시점에만 평가되는 backstop 이다.
+    #       정밀 스케줄러가 아니라 backstop 이므로 넉넉해야 한다.
+    finetune_max_runtime_seconds: int = 21600
     # Phase U: 학습 코퍼스 최소 크기. dataset 유효 JSONL 라인 수가 이 미만이면 422.
     finetune_min_dataset_lines: int = 10
     # 테스트·개발용 fake worker — `bash -c "echo ... && sleep 1"` 류로 대체.

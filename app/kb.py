@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import uuid
 from datetime import datetime, timezone
@@ -38,11 +39,23 @@ from .store import get_redis
 _qdrant: Optional[AsyncQdrantClient] = None
 
 
+# /health/deep 의 Qdrant 프로브 상한(초). qdrant-client 는 메서드별 HTTP 타임아웃
+# override 를 노출하지 않으므로 asyncio 레벨에서 자른다. 헬스체크는 빨리 실패해야
+# 워치독이 장애를 관측할 수 있다 — 여기에 qdrant_timeout(30초)을 물리면 안 된다.
+_PING_TIMEOUT = 5.0
+
+
 def get_qdrant() -> AsyncQdrantClient:
-    """전역 Qdrant 클라이언트. 운영은 URL, 테스트는 conftest에서 :memory: 인스턴스로 교체."""
+    """전역 Qdrant 클라이언트. 운영은 URL, 테스트는 conftest에서 :memory: 인스턴스로 교체.
+
+    timeout 을 명시하지 않으면 qdrant-client 는 REST 인자에 timeout 키를 아예 넣지 않고,
+    그러면 httpx 기본값 5초(connect/read/write/pool 전부)가 적용된다 (task-002 R3-#7).
+    upsert 는 최대 200 point × 1024차원을 한 번에 밀어넣으므로 5초는 근거 없이 짧다.
+    """
     global _qdrant
     if _qdrant is None:
-        _qdrant = AsyncQdrantClient(url=get_settings().qdrant_url)
+        s = get_settings()
+        _qdrant = AsyncQdrantClient(url=s.qdrant_url, timeout=int(s.qdrant_timeout))
     return _qdrant
 
 
@@ -258,9 +271,9 @@ async def collection_stats(collection: str) -> dict:
 
 
 async def ping() -> bool:
-    """Qdrant 연결 확인 — /health/deep 용."""
+    """Qdrant 연결 확인 — /health/deep 용. _PING_TIMEOUT 초 안에 응답 없으면 False."""
     try:
-        await get_qdrant().get_collections()
+        await asyncio.wait_for(get_qdrant().get_collections(), timeout=_PING_TIMEOUT)
         return True
     except Exception:
         return False

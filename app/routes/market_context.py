@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field
 from .. import kb, ollama_client, store
 from ..auth import require_admin, require_api_key
 from ..config import get_settings
+from .deps import llm_read_timeout
+
 router = APIRouter()
 
 
@@ -107,6 +109,7 @@ class MarketContextRequest(BaseModel):
 async def get_market_context(
     req: MarketContextRequest,
     _key_info: dict = Depends(require_api_key),
+    read_timeout: float | None = Depends(llm_read_timeout),
 ) -> dict:
     s = get_settings()
     cache_key = f"market_context:{req.market}"
@@ -142,10 +145,13 @@ async def get_market_context(
         {"role": "system", "content": mc_prompt.SYSTEM},
         {"role": "user", "content": mc_prompt.build_user_prompt(news_items, req.market)},
     ]
-    try:
-        res = await ollama_client.chat(messages=messages, model=None, options={"temperature": 0.3})
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Ollama error: {exc}") from exc
+    # task-002 R2: httpx 예외를 여기서 502 로 뭉개지 않는다. 전역 핸들러(app/errors.py)가
+    # ReadTimeout→504 / ConnectError→503 / HTTPStatusError→502 로 구분해 내보내고,
+    # 예외 문자열(내부 호스트 URL 포함)이 바디로 새어나가지 않게 한다.
+    res = await ollama_client.chat(
+        messages=messages, model=None, options={"temperature": 0.3},
+        read_timeout=read_timeout,
+    )
 
     content = res.get("message", {}).get("content", "")
     parsed = _extract_json(content)

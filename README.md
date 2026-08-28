@@ -45,6 +45,84 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 
 ---
 
+## LLM 호출 타임아웃과 에러 응답 규약 (task-002, 2026-08-28)
+
+> 클라이언트(StockInvest·BJJ·VoiceVault·TradingInvest 등)가 반드시 읽어야 하는 절.
+> **이전에 `500 Internal Server Error` 로 오던 게이트웨이 타임아웃이 이제 `504` 로 온다.**
+
+### 1) 왜 바뀌었나
+
+Ollama 호출 read 타임아웃이 전 연산 공통 **300초 단일값**이었다. 이 값이 두 방향으로 틀렸다.
+
+- **너무 짧았다** — VoiceVault 가 35분 강의 전사(프롬프트 20,896자)를 분석에 넣자 220.9초에 성공한 적도, ~290초에 `httpx.ReadTimeout` 으로 끊긴 적도 있었다. M4 로그 전수집계상 `httpx.ReadTimeout` **16건이 전부 `/v1/chat`** 이었다.
+- **너무 길었다** — `/api/tags`(모델 목록) 같은 메타데이터 조회까지 같은 300초를 썼다. Ollama 가 먹통이면 `/health/deep` 과 `/v1/models` 가 300초 매달려 장애 관측이 무력화된다.
+- 게다가 예외를 아무도 잡지 않아 클라이언트에는 **`500` 으로만** 도달했다. 게이트웨이 타임아웃인지 모델 오류인지 인증 문제인지 구분할 수 없었다.
+
+### 2) 타임아웃 계층 (연산별)
+
+`connect` / `write` / `pool` 은 전 연산 공통 **10초 코드 상수**다 (LAN 내 Ollama 로의 연결·바디전송·풀획득은 연산과 무관하게 수 ms). **`read` 만** 연산별로 다르다.
+
+| 연산 | env | 기본값 | 근거 |
+|---|---|---|---|
+| `/api/tags` (모델 목록) | `OLLAMA_READ_TIMEOUT_TAGS` | **15초** | 메타데이터 조회. 오래 걸린다 = Ollama 먹통이므로 빨리 실패해야 `/health/deep`·cron 워치독이 장애를 관측한다 |
+| `/api/embeddings` | `OLLAMA_READ_TIMEOUT_EMBED` | **60초** | 실 부하는 짧지만 bge-m3(1.2GB) 콜드 로드가 꼬리. ReadTimeout 이력 0건 |
+| `/api/chat`, `/api/generate` | `OLLAMA_READ_TIMEOUT_CHAT` | **600초** | 실측 최대 성공 220.9초(20.9k자)의 2.7배. 30k자 추정 297초의 2.0배. 동일 프롬프트 6배 변동(13.8~80.8초) 흡수 |
+| `/api/delete` (유지보수) | `OLLAMA_READ_TIMEOUT_ADMIN` | **30초** | 42GB 급 blob unlink 가 튈 수 있다 |
+| 클라이언트 헤더 상한 | `LLM_READ_TIMEOUT_MAX` | **900초** | 클라이언트가 무한 예산으로 공유서버 슬롯을 점유하지 못하게 하는 안전장치 |
+| Qdrant(KB) REST | `QDRANT_TIMEOUT` | **30초** | 미지정 시 qdrant-client 는 httpx 기본 **5초**(connect/read/write/pool 전부)를 쓴다. upsert 는 최대 200 point × 1024차원을 한 번에 밀어넣는다 |
+
+> **공유 서버 부하는 늘지 않는다.** uvicorn 은 `--workers 1` 단일 asyncio 루프라 긴 대기가 `await` 로 양보되고, Ollama 러너가 `-np 1` 이라 생성은 업스트림에서 이미 직렬화된다. 타임아웃을 늘려도 "이미 대기 비용을 다 치른 요청이 답을 받느냐 500 을 받느냐"만 달라진다.
+
+### 3) 요청별 예산 — `X-LLM-Read-Timeout` 헤더
+
+```bash
+curl -X POST http://192.168.219.100:8000/v1/chat \
+  -H "X-API-Key: ${API_KEY}" \
+  -H "X-LLM-Read-Timeout: 900" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"..."}]}'
+```
+
+| 규칙 | 동작 |
+|---|---|
+| **헤더 미전송** | 서버 기본값 사용. **기존 클라이언트는 요청을 한 글자도 안 바꿔도 된다** |
+| 적용 범위 | **chat / generate 계열만** (`/v1/chat`, `/v1/generate`, `/v1/analyze/*`, `/v1/market-context`). `/v1/embed`·`/v1/models` 는 무시 — 클라이언트가 헬스체크 경로를 900초로 늘릴 수 있으면 위 §2 가 닫은 구멍이 다시 열린다 |
+| 범위 밖 값 | `[1, LLM_READ_TIMEOUT_MAX]` 로 **clamp** + 서버 WARNING 로그. 요청은 정상 진행 |
+| 파싱 불가 (`abc`, 빈 값, `10s`, `nan`, `inf`) | **400 `invalid_read_timeout`**. 조용히 기본값으로 폴백하면 클라이언트는 자기 예산이 걸린 줄 알고 "원인 모를 타임아웃"을 다시 겪는다 |
+
+### 4) 에러 응답 규약
+
+바디는 FastAPI 관례(`{"detail": ...}`)를 유지하고 `detail` 안에 판별 구조를 넣는다.
+
+```json
+{"detail": {"error": "upstream_timeout", "message": "...", "timeout_seconds": 600.0, "endpoint": "/api/chat"}}
+```
+
+| 상황 | 상태 | `detail.error` | 추가 필드 |
+|---|---|---|---|
+| 게이트웨이가 Ollama 응답을 기다리다 초과 | **504** | `upstream_timeout` | `timeout_seconds` = 실제 적용된 read 값 |
+| Ollama 에 도달조차 못 함 (재기동 중 등) | **503** | `upstream_unavailable` | — |
+| 게이트웨이 커넥션 풀 포화 | **503** | `gateway_saturated` | — |
+| Ollama 가 에러 응답 (모델 미설치 404 등) | **502** | `upstream_error` | `upstream_status` |
+| 그 외 전송 실패 (연결 끊김·프로토콜 오류) | **502** | `upstream_request_failed` | — |
+| `X-LLM-Read-Timeout` 헤더 파싱 실패 | **400** | `invalid_read_timeout` | `header` |
+
+- **`detail.error` 는 클라이언트가 문자열 매칭할 안정적 식별자다.** 값이 바뀌면 클라이언트도 함께 갱신해야 한다.
+- 바디에 **트레이스백·내부 호스트 URL·업스트림 응답 본문을 담지 않는다.** `endpoint` 는 업스트림 **경로만**(`/api/chat`) — host·port·query 제외. 업스트림 본문은 서버 로그에만 200자 잘라 남긴다.
+
+### 5) ⚠️ 클라이언트 마이그레이션 노트
+
+| 라우트 | 이전 | 이후 |
+|---|---|---|
+| `/v1/chat`, `/v1/generate`, `/v1/analyze/*` | 타임아웃이 **500** | **504** `upstream_timeout` |
+| `/v1/market-context` | 타임아웃이 **502** (`"Ollama error: ..."`, 내부 URL 유출) | **504** `upstream_timeout` |
+
+**500(또는 502) 을 코드·문자열로 분기하던 클라이언트가 있으면 갱신이 필요하다.**
+VoiceVault 처럼 20k자 이상 프롬프트를 정기적으로 보낸다면 기본 600초로 대부분 커버되지만,
+30k자 이상이면 `X-LLM-Read-Timeout: 900` 을 붙여라.
+
+---
+
 ## M4 설치 절차 (1회 셋업)
 
 ### 1) 사전 패키지
@@ -95,7 +173,7 @@ cd home-m4-api
 ### 3) Python venv + 의존성
 
 ```bash
-python3.12 -m venv .venv
+python3.14 -m venv .venv   # M4 실측 기준 (Homebrew python@3.14)
 source .venv/bin/activate
 pip install -U pip
 pip install -r requirements.txt
@@ -133,12 +211,23 @@ git init -q
 git remote add origin http://192.168.219.154:3000/brownjeon/project_home-m4-api.git
 git fetch origin && git checkout -f -B main origin/main
 
-python3.12 -m venv .venv
+python3.14 -m venv .venv   # M4 실측 기준 (Homebrew python@3.14)
 .venv/bin/pip install -U pip && .venv/bin/pip install -r requirements.txt
 
-cp ~/services/home-m4-api/.env .env   # ADMIN_TOKEN 등 — 이 clone에는 git으로 안 들어옴
+ln -s ~/services/home-m4-api/.env .env   # ADMIN_TOKEN 등 — 이 clone에는 git으로 안 들어옴
 mkdir -p logs data/trainset data/jobs
 ```
+
+> 🔑 **운영 `.env` 의 실체 위치 (2026-08-28 실측·문서화)**
+> `~/home-m4-api-run/.env` 는 파일이 아니라 **심볼릭 링크**이고, 가리키는 실체는
+> **`/Users/brownjeon/services/home-m4-api/.env`** 다. 즉 두 경로가 같은 `.env` 하나를 공유한다.
+> - 조사 시 "`~/services/...` 의 ADMIN_TOKEN 으로 API 가 통하는데 traceback 은 `~/home-m4-api-run/.venv`" 라는
+>   모순처럼 보이는 관측은 이 링크 때문이며, **배포 경로 드리프트가 아니다.**
+> - `~/services/home-m4-api` 자체는 task-001(2026-08-19) 이전 커밋에 멈춘 **비구동 사본**이다.
+>   정리하고 싶어도 **그냥 지우면 운영 `.env` 실체가 사라져 게이트웨이가 죽는다.**
+>   치우려면 `.env` 를 run 디렉토리로 먼저 옮기고 링크를 끊어야 한다(사용자 승인 사항).
+> - `.env` 는 git 에 없다. **새 환경변수는 `git push` 자동배포로 전달되지 않는다** —
+>   운영자가 `~/services/home-m4-api/.env` 를 직접 편집해야 한다(미편집 시 `app/config.py` 기본값 적용).
 
 이후 정상 운영 흐름:
 - **git push → 자동 배포**: Gitea(`project_home-m4-api`) push 이벤트가 `webhook-deploy`(Linux DMZ 상시 구동 PM2 프로세스)로 전달되면, 이 로컬 clone에서 `git reset --hard origin/main` → `pip install` → uvicorn 재기동 → `/health` 확인까지 자동 수행된다. 실패 시 직전 커밋으로 1회 자동 롤백.
@@ -146,7 +235,8 @@ mkdir -p logs data/trainset data/jobs
 
 수동 확인·재기동이 필요하면:
 ```bash
-tail -f ~/home-m4-api-run/logs/stderr.log
+# 실제 로그 위치는 리포 안 logs/ 가 아니라 ~/ai-api-local-logs/ 다 (watchdog·deploy 스크립트가 여기에 기록).
+tail -f ~/ai-api-local-logs/stderr.log
 ps aux | grep "uvicorn app.main:app"   # 정확히 1개만 떠 있어야 정상
 ```
 

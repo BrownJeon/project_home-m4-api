@@ -205,6 +205,46 @@ time curl -s ...
 - 캐시 적중 시 응답에 `"cached": true` 필드 부가 (디버깅 용이)
 - 임베딩 모델(`nomic-embed-text` 등)은 동일 입력 → 동일 벡터 → 캐시 ON 권장 (`RESPONSE_CACHE_TTL=86400` = 24h 등)
 
+### 6.1 호출 타임아웃 계층 (task-002, 2026-08-28)
+
+**2026-08-28 이전**: `app/ollama_client.py` 가 `httpx.Timeout(connect=10, read=300, write=10, pool=10)` 단일
+인스턴스를 전 연산에 공유했다. 이 300초가 (a) 20k자 chat 을 끊고 (b) 짧아야 할 `/api/tags` 까지 300초
+매달리게 해 `/health/deep`·워치독의 장애 관측을 무력화했다. 실측: `httpx.ReadTimeout` 16건 전부 `/v1/chat`.
+
+**현재**: `connect`/`write`/`pool` 은 전 연산 공통 10초(코드 상수), **`read` 만 연산별**로 분리한다.
+
+| 연산 | env | 기본 | 성격 |
+|---|---|---|---|
+| `/api/tags` | `OLLAMA_READ_TIMEOUT_TAGS` | 15s | 메타데이터 — 빨리 실패해야 장애가 관측된다 |
+| `/api/embeddings` | `OLLAMA_READ_TIMEOUT_EMBED` | 60s | 짧지만 bge-m3(1.2GB) 콜드 로드가 꼬리 |
+| `/api/chat`·`/api/generate` | `OLLAMA_READ_TIMEOUT_CHAT` | 600s | 긴 생성. 실측 최대 성공 220.9초의 2.7배 |
+| `/api/delete` | `OLLAMA_READ_TIMEOUT_ADMIN` | 30s | 유지보수 |
+| 클라이언트 헤더 상한 | `LLM_READ_TIMEOUT_MAX` | 900s | `X-LLM-Read-Timeout` 의 서버 상한 |
+| Qdrant REST (KB) | `QDRANT_TIMEOUT` | 30s | 미지정 시 qdrant-client 가 httpx 기본 **5초**를 쓴다 |
+
+**응답 시간 실측 (glm-4.7-flash, VoiceVault 측정 2026-08-28)** — 값 조정 시 이 표를 근거로 쓸 것:
+
+| 프롬프트 | 소요 |
+|---|---|
+| 2,360자 | 45.4 / 49.5 / 54.3초 |
+| 13,052자 | 138초 |
+| 20,896자 | 220.9초 성공 / ~290초 ReadTimeout |
+| 동일 프롬프트 반복 | 13.8 ~ 80.8초 (약 6배 변동) |
+
+회귀 근사 `약 45초 + 0.0084초/자` → 30,000자 ≈ 297초, 40,000자 ≈ 381초.
+
+> **6배 변동 가설(미검증)**: 설치 모델이 19~42GB 급이고 Ollama 러너가 `-np 1` 이다. 여러 프로젝트가
+> 서로 다른 모델을 부르면 모델 evict→reload 가 끼어들고 동시 요청은 Ollama 안에서 직렬 대기한다.
+> 즉 변동의 상당분은 추론 속도가 아니라 **큐잉 + 모델 스왑**으로 설명된다.
+
+> **왜 타임아웃 증가가 공유서버 부하를 늘리지 않는가**: uvicorn 이 `--workers 1` 단일 asyncio 루프라
+> 긴 대기는 `await` 로 양보되고(대기 비용 = TCP 소켓 1개 + task 1개), Ollama 가 `-np 1` 이라 생성은
+> 업스트림에서 이미 직렬화돼 있다. httpx 기본 `Limits(max_connections=100)` 대비 무시할 수준이다.
+> 늘어나는 것은 "이미 대기 비용을 다 치른 요청이 답을 받느냐, 500 을 받느냐"뿐이다.
+
+에러 응답 규약(504/503/502 + `detail.error` 식별자)과 `X-LLM-Read-Timeout` 사용법은
+[README.md "LLM 호출 타임아웃과 에러 응답 규약"](../README.md) 절이 단일 출처다.
+
 ---
 
 ## 7. 장애 시나리오
@@ -212,8 +252,10 @@ time curl -s ...
 | 증상 | 원인 | HTTP 응답 | 복구 |
 |---|---|---|---|
 | `/health/deep` ollama_ok=false | Ollama 미기동 | 200 (deep만 ok=false) | `brew services restart ollama` |
-| 모든 추론 라우트 502 | 모델 미설치 | 502 + Ollama error 메시지 | `ollama pull <model>` |
-| 타임아웃 (300s 초과) | 모델 너무 큼 또는 num_ctx 큼 | 504 | 작은 모델로 교체 또는 `num_ctx` 축소 |
+| 모든 추론 라우트 502 | 모델 미설치 | **502 `upstream_error`** + `upstream_status` | `ollama pull <model>` |
+| 타임아웃 (chat 600s 초과) | 프롬프트 과대 / 모델 스왑·큐잉 | **504 `upstream_timeout`** | 프롬프트 축소, `X-LLM-Read-Timeout` 상향(≤900), 작은 모델 |
+| Ollama 도달 불가 (재기동 중) | 프로세스 down | **503 `upstream_unavailable`** | `brew services restart ollama` |
+| 게이트웨이 커넥션 풀 포화 | 동시 in-flight > 100 | **503 `gateway_saturated`** | 잠시 후 재시도 |
 | 메모리 부족 (응답 느림 + swap) | M4 메모리 한계 (16GB/24GB) | 정상 응답이지만 지연 ↑↑ | 다른 모델 unload (`ollama stop`) |
 | `502 LLM returned non-JSON` | system 무시 | 502 | prompt-engineer 재설계, temp 낮추기 |
 | Ollama 연결 실패 (외부망에서) | `OLLAMA_HOST` 0.0.0.0 미설정 | - | launchd 환경에 `OLLAMA_HOST=0.0.0.0:11434` 영속 |
@@ -377,7 +419,12 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 - **컬렉션 삭제 후 재생성**: 인덱스 다시 만드는 비용 큼 — 실수로 삭제하지 말 것. admin 토큰으로 보호
 - **데이터 누적**: 100만 벡터 미만이면 M4 디스크 1GB 미만. 1000만 넘기면 segment 압축·볼륨 증설 검토
 
-#### 9.6.1 자동 snapshot 백업 (cron, 2026-04-27 도입)
+#### 9.6.1 자동 snapshot 백업 (cron, 2026-04-27 도입) — 🔴 **현재 M4 에 등록돼 있지 않다**
+
+> ⚠️ **2026-08-28 실측**: M4 crontab 에는 데일리리포트(`0 8 * * *`)와 API 워치독(`* * * * *`)
+> **2개뿐이고 이 백업 잡은 없다.** `~/services/home-m4-api/logs/qdrant-backup.log` 도 존재하지 않는다.
+> 즉 아래 절차는 **설계대로 도입되지 않았거나 이후 유실됐다** — KB 벡터의 자동 백업이 실제로는
+> 돌지 않는 상태다. 재등록은 crontab 변경이라 사용자 승인 사항.
 
 `scripts/backup_qdrant.sh` — 매일 새벽 모든 컬렉션 snapshot 생성 + 14일 초과 자동 정리.
 
@@ -459,12 +506,32 @@ curl -X PUT http://localhost:6333/collections/news.macro/snapshots/recover \
 
 ## 10. Phase 2 Fine-tune 인프라
 
+### 10.0 job 타임아웃은 하드 타이머가 아니다 (task-002 R3-#4, 2026-08-28)
+
+`FINETUNE_MAX_RUNTIME_SECONDS`(기본 **21600 = 6h**, 2026-08-28 에 7200 에서 상향)는
+**정밀 스케줄러가 아니라 backstop** 이다. `app/jobs.py` 의 `_refresh()` 가 **누군가 job 상태를
+조회할 때만** 경과시간을 평가하고 초과 시 SIGTERM 한다. 아무도 `/v1/dataset/train` 을 조회하지
+않으면 초과된 job 도 계속 돈다.
+
+상향 근거(실측 학습시간 데이터 없음 — 손실 비대칭 기반 판단): M4 는 GPU 없는 단일 호스트라
+qwen2.5:14b LoRA 3 epoch 이 2시간을 넘길 개연성이 크고, **오탐 SIGTERM 은 수 시간 학습을
+파괴하고 반쪽 어댑터를 남기는** 반면 정탐 지연은 관리자가 수동 트리거하는 큐를 늦추는 것뿐이다.
+
 ### 10.1 학습 데이터셋 수신 디렉토리
 
-M4 운영 기준 실제 경로: `~/services/home-m4-api/data/trainset/`
+M4 운영 기준 실제 경로: **`~/home-m4-api-run/data/trainset/`** (2026-08-28 정정)
 
-launchd plist `WorkingDirectory` 가 `~/services/home-m4-api` 이므로 상대경로 `./data/trainset` 과 일치.
+구동 프로세스의 cwd 가 `~/home-m4-api-run` 이므로 상대경로 `./data/trainset` 은 여기로 풀린다.
 환경변수 `DATASET_DIR` 로 재정의 가능 (`.env`).
+
+> ⚠️ **2026-08-28 실측 드리프트 — 미해결(사용자 승인 필요)**
+> 이 문서는 이전까지 `~/services/home-m4-api/data/trainset/` 을 실제 경로로 적고 그 근거로
+> launchd plist 의 `WorkingDirectory` 를 들었다. **launchd 는 2026-08-19 에 폐기됐고**
+> ([[task-001-deploy-automation-port-8000]]) 서비스는 `~/home-m4-api-run` 에서 돈다.
+> 그 결과 기존 학습 데이터 `~/services/home-m4-api/data/trainset/trainset-2026-04-27.jsonl` 이
+> **구동 중인 서비스에서 보이지 않는다**(run 쪽 trainset 에는 `.gitkeep` 만 있음).
+> 필요하면 운영자가 파일을 `~/home-m4-api-run/data/trainset/` 으로 옮겨야 한다 — 파일 이동은
+> 사용자 승인 사항이라 이번 조사에서는 실행하지 않았다.
 
 ```
 data/

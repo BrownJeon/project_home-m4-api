@@ -83,11 +83,20 @@ def _check_ev_mention(reasoning: str) -> bool:
     return any(kw in lower for kw in ("ev", "evpct", "기대값", "pwin", "rwin"))
 
 
+# task-002 R3-#5: 기존 기본값 60초는 정상 모델을 "실패"로 오판했다.
+# 이 스크립트의 평가 샘플은 1.2KB 급으로 짧지만, 실측상 **동일 프롬프트가 13.8~80.8초**로
+# 약 6배 변동한다(모델 evict→reload + Ollama -np 1 직렬 대기). 즉 짧은 프롬프트만으로도
+# 60초를 넘긴다. 관측 최대 80.8초의 약 3.7배를 기본 예산으로 잡는다.
+# 오프라인 배치라 공유서버 동시성에 영향이 없고(Ollama 가 어차피 직렬화),
+# 잘못된 "실패" 판정은 모델 선택이라는 장기 결정을 오염시킨다.
+DEFAULT_EVAL_TIMEOUT = 300.0
+
+
 def _ollama_chat(
     base_url: str,
     model: str,
     messages: list[dict],
-    timeout: float = 60.0,
+    timeout: float = DEFAULT_EVAL_TIMEOUT,
 ) -> dict[str, Any]:
     """Ollama /api/chat 호출 — import 없이 httpx 직접 사용."""
     import httpx  # noqa: PLC0415
@@ -120,7 +129,7 @@ def _is_model_available(base_url: str, model: str) -> bool:
         return False
 
 
-def _eval_model(base_url: str, model: str, samples: list[dict]) -> dict:
+def _eval_model(base_url: str, model: str, samples: list[dict], timeout: float = DEFAULT_EVAL_TIMEOUT) -> dict:
     """단일 모델 × N 샘플 평가. 결과 dict 반환."""
     # Phase 1 SYSTEM_PROMPT 인젝션
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -131,7 +140,7 @@ def _eval_model(base_url: str, model: str, samples: list[dict]) -> dict:
     for sample in samples:
         messages = inject_system_prompt([{"role": "user", "content": sample["prompt"]}])
         try:
-            resp = _ollama_chat(base_url, model, messages)
+            resp = _ollama_chat(base_url, model, messages, timeout=timeout)
             content = resp.get("message", {}).get("content", "")
             duration_ms = (resp.get("total_duration") or 0) // 1_000_000
 
@@ -272,6 +281,12 @@ def main() -> None:
         help="쉼표 구분 모델 목록",
     )
     parser.add_argument("--output_dir", default="./docs/model-eval")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_EVAL_TIMEOUT,
+        help=f"모델당 /api/chat read 타임아웃(초). 기본 {DEFAULT_EVAL_TIMEOUT:g}",
+    )
     args = parser.parse_args()
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -309,7 +324,7 @@ def main() -> None:
             all_results.append({"model": model, "skipped": True})
             continue
         print("OK, 평가 중...")
-        result = _eval_model(args.ollama_base, model, EVAL_SAMPLES)
+        result = _eval_model(args.ollama_base, model, EVAL_SAMPLES, timeout=args.timeout)
         all_results.append(result)
         print(
             f"    json_ok={result['json_ok_rate']:.0%} "

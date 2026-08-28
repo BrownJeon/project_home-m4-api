@@ -8,6 +8,7 @@ from .. import kb, ollama_client
 from ..auth import require_api_key
 from ..config import get_settings
 from ..prompts.analyst_chat import SYSTEM_PROMPT
+from .deps import llm_read_timeout
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -181,7 +182,11 @@ class ChatRequest(BaseModel):
 
 
 @router.post("/v1/chat")
-async def chat(req: ChatRequest, _key=Depends(require_api_key)):
+async def chat(
+    req: ChatRequest,
+    _key=Depends(require_api_key),
+    read_timeout: float | None = Depends(llm_read_timeout),
+):
     messages = [m.model_dump() for m in req.messages]
     s = get_settings()
 
@@ -214,6 +219,7 @@ async def chat(req: ChatRequest, _key=Depends(require_api_key)):
         messages=messages,
         model=req.model,
         options=req.options,
+        read_timeout=read_timeout,
     )
 
     message = res.get("message", {})
@@ -246,8 +252,14 @@ class GenerateRequest(BaseModel):
 
 
 @router.post("/v1/generate")
-async def generate(req: GenerateRequest, _key=Depends(require_api_key)):
-    res = await ollama_client.generate(req.prompt, model=req.model, options=req.options)
+async def generate(
+    req: GenerateRequest,
+    _key=Depends(require_api_key),
+    read_timeout: float | None = Depends(llm_read_timeout),
+):
+    res = await ollama_client.generate(
+        req.prompt, model=req.model, options=req.options, read_timeout=read_timeout,
+    )
     return {
         "model": res.get("model"),
         "response": res.get("response", ""),

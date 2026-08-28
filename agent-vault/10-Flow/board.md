@@ -14,6 +14,14 @@ tags:
 
 ## Done
 
+- ✅ **[task-002, 2026-08-28] Ollama read 타임아웃 계층화 + 타임아웃 504 구분 + 동일계열 전수점검** — **배포 대기(commit/push 없음)**
+  → [[task-002-ollama-timeout-504]] 참조. VoiceVault 인계 결함. 단일 `read=300` 을 연산별
+  (tags 15 / embed 60 / chat·generate 600 / delete 30)로 분리 + `X-LLM-Read-Timeout` 헤더(상한 900)
+  + `app/errors.py` 전역 핸들러로 504/503/502 구분. 전수점검에서 async 라우트 내 동기 httpx 블로킹
+  2건·Qdrant 실효 5초·eval 하네스 60초를 추가 발견·수정. Reviewer CONDITIONAL_PASS(Critical 0),
+  Tester 1차 반려 후 재작업 → PASS. **Leader 실측 284 passed / 1 skipped, HEAD `1048a6f` 그대로.**
+  R4 배포경로 드리프트는 **없음**(`.env` 심볼릭 링크 공유) — 대신 학습데이터 고아화·Qdrant 백업 cron 부재 발견.
+
 - ✅ **[task-001, 2026-08-19] 포트 8000 표준화 + git push 자동배포 구축**
   → [[task-001-deploy-automation-port-8000]] 참조. M4가 SSH로 살아있는 세션에서 직접 마이그레이션
   전 단계(git clone 전환·포트 8001→8000 전환·StockInvest `.env` 되돌리기·워치독 실측 대조·죽은
