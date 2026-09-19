@@ -51,7 +51,7 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 ## 참조 문서
 - **로컬 LLM 동작·구현 패턴** → 모든 LLM 관련 작업은 [docs/local-llm.md](docs/local-llm.md) 를 단일 출처로 참조
 - 셋업 절차·운영 메모 → [README.md](README.md)
-- 워크스페이스 팀 협업 규약 → `../docs/agent-teams-guide.md`, `../docs/create-subagent-role..md`
+- 워크스페이스 팀 협업 규약 → `../docs/agent-teams-guide.md`, `../docs/create-subagent-role.md`
 
 ## 프로젝트 전용 Claude 설정
 - 권한·env: [.claude/settings.json](.claude/settings.json) (체크인) — 본 프로젝트 디렉토리 진입 시에만 적용. 워크스페이스 `../.claude/settings.json` 와 자동 병합 (deny > allow 우선)
@@ -75,6 +75,23 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 - B-3 테스트 인프라 + 25건 통과 (auth/ratelimit/admin/analyze/cache/health)
 - B-7 Phase 1 KB/RAG — Qdrant + nomic-embed-text + `/v1/kb/*` 7개 라우트, `app/kb.py`/`app/routes/kb.py`, `docker-compose.yml` 자동 기동, `/health/deep` qdrant_ok, `docs/local-llm.md §9`, `docs/kb-seeds/*.json` 시드 4종. 회귀 테스트 12건 추가 → 총 37건 통과
 
+## 배포
+
+배포 절차의 **정본은 [`docs/deploy-order.md`](docs/deploy-order.md)** 다. 배포 전에 그 문서를 먼저 읽는다.
+
+| 항목 | 값 |
+|---|---|
+| 배포 명령 | `git push` → webhook 자동배포 |
+| 실행 주체 | `.claude/agents/deployer.md` (QA PASS 이후에만 기동) |
+| 대상 프로세스 | (pm2 아님 — cron 워치독) |
+| 현재 상태 | ⚠️ **다른 프로젝트와 배포 경로가 다르다.** 우분투 pm2 가 아니라 맥 M4 의 독립 클론(:8000)에서 돌고, push 가 곧 배포라 **사용자 승인 사항**이다 |
+
+- 배포는 **`origin` 의 ref 기준**이다 — push 되지 않은 커밋은 나가지 않는다.
+- `--with-migrate`(DB 마이그레이션)는 **사용자 승인 사항**이다. 개발과 운영이 같은 NAS MariaDB 를 보고, 롤백은 코드만 되돌린다.
+- 배포 실패로 수정했다면 곧바로 재배포하지 않고 **Reviewer 부터 전체 재순환**한다.
+
+워크스페이스 공통: [배포 메커니즘](../docs/dev-deploy-workflow.md) · [연계 정책](../docs/deployer-integration-procedure.md) · [롤아웃 순서](../docs/deploy-rollout-order.md)
+
 ## 에이전트 팀 세션 프로토콜
 
 이 CLAUDE.md 로드 및 현재 상태 요약 완료 후, 아래 팀 소집 문구를 자동 출력한다.
@@ -89,8 +106,9 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
   - prompt-engineer (Sonnet) — 도메인 프롬프트 설계·튜닝·회귀 테스트 작성
   - reviewer        (Sonnet) — 인증 누락·Ollama 직접 호출·Redis 키 불일치 독립 감사
   - tester          (Haiku)  — 단위·통합·보안·rate limit 검증
+  - deployer        (Haiku)  — 운영 배포(git push → webhook 자동배포, :8000)·결과 판정. push 는 사용자 승인 사항
 
-워크플로우: Leader → Developer + Prompt-Engineer → Reviewer → Tester → Leader
+워크플로우: Leader → Developer + Prompt-Engineer → Reviewer → Tester → Deployer → Leader
 작업 지시 방법:
   → leader에게 직접 요청하면 팀이 역할별로 분담해서 처리합니다.
   → 팀 정리 시: "팀 정리해줘" 또는 "Clean up the team"

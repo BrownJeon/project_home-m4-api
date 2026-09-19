@@ -86,7 +86,7 @@ Leader에게 배정받은 `agent-vault/10-Flow/tasks/<task-id>-<slug>.md` 파일
 
 ## 통신 규약
 
-> 📄 공통 프로토콜: [`../../docs/agent-communication-protocol.md`](../../docs/agent-communication-protocol.md)
+> 📄 공통 프로토콜: [`../../../docs/agent-communication-protocol.md`](../../../docs/agent-communication-protocol.md)
 
 - Leader → Prompt-Engineer: 도메인 사양 + 기대 출력 스키마 수신
 - Prompt-Engineer ↔ Developer (Leader 중재): 라우트가 새 프롬프트 요구 또는 스키마 변경 시
