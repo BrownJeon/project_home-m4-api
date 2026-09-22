@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import cache, kb
@@ -53,7 +53,10 @@ async def kb_create_collection(req: CreateCollectionRequest):
     try:
         return await kb.create_collection(req.name, model=req.model)
     except ValueError as e:
+        # OrphanCollectionError 포함 — detail 이 force 삭제 경로를 안내한다(task-005)
         raise HTTPException(status_code=409, detail=str(e)) from e
+    except kb.KbQdrantError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
     except httpx.HTTPError:
         # task-002 R2: dim 측정용 Ollama 임베딩 호출 실패는 전역 핸들러(app/errors.py)가
         # 504/503/502 로 구분한다. 여기서 502 로 뭉개면 원인 판별이 불가능하고,
@@ -74,11 +77,26 @@ async def kb_list_collections(key_info=Depends(require_api_key)):
 
 
 @router.delete("/v1/kb/collections/{name}", dependencies=[Depends(require_admin)])
-async def kb_delete_collection(name: str):
-    ok = await kb.delete_collection(name)
-    if not ok:
-        raise HTTPException(status_code=404, detail="collection not found")
-    return {"ok": True, "deleted": name}
+async def kb_delete_collection(
+    name: str,
+    force: bool = Query(
+        default=False,
+        description="메타(Redis)가 없어도 Qdrant 에 남은 고아 컬렉션을 삭제한다",
+    ),
+):
+    """컬렉션 삭제. Qdrant 삭제 실패는 502 로 알리고 메타를 남긴다(task-005).
+
+    `force=true` 는 메타 없이 Qdrant 에만 남은 고아 컬렉션 정리용 — 지운 대상을
+    `deleted_qdrant`/`deleted_meta` 로 돌려준다.
+    """
+    try:
+        result = await kb.delete_collection(name, force=force)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail="collection not found") from e
+    except kb.KbQdrantError as e:
+        # 메타는 남아 있다 — 재시도로 복구 가능. 메시지에 내부 호스트 URL 은 없다.
+        raise HTTPException(status_code=502, detail=str(e)) from e
+    return {"ok": True, "deleted": name, **result}
 
 
 # ---------- Items ----------

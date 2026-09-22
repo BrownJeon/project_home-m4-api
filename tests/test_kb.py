@@ -7,7 +7,12 @@
 - 존재하지 않는 컬렉션 호출 → 404
 - search 결과 캐시 (RESPONSE_CACHE_TTL > 0 일 때)
 - 빈 컬렉션 검색 → 빈 hits + 200
+- task-005 삭제 정합성: Qdrant 삭제 실패 시 메타 보존 + 502, 고아 force 삭제, 생성 시 고아 감지
 """
+import asyncio
+
+import pytest
+
 from app.config import get_settings
 
 
@@ -59,13 +64,20 @@ def test_delete_collection(client, admin_token, respx_mock_embeddings):
         headers={"X-Admin-Token": admin_token},
     )
     assert r.status_code == 200
-    assert r.json()["deleted"] == "signals.test"
+    body = r.json()
+    assert body["deleted"] == "signals.test"
+    # task-005: 무엇을 지웠는지 응답에 담긴다
+    assert body["deleted_qdrant"] is True
+    assert body["deleted_meta"] is True
     # 재삭제 → 404
     r2 = client.delete(
         "/v1/kb/collections/signals.test",
         headers={"X-Admin-Token": admin_token},
     )
     assert r2.status_code == 404
+    # 정상 삭제 후에는 동일 이름 재생성이 가능해야 한다 (고아 없음)
+    again = _create_signals(client, admin_token)
+    assert again.status_code == 200, again.text
 
 
 def test_upsert_and_search_cycle(client, admin_token, issued_key, respx_mock_embeddings):
@@ -247,3 +259,164 @@ def test_news_collections_supported(client, admin_token, issued_key, respx_mock_
         hit = r.json()["hits"][0]
         assert hit["metadata"]["notion_page_id"] == "page-xyz"
         assert hit["metadata"]["section_title"] == "테스트 섹션"
+
+
+# ── task-005: 삭제 정합성 · 고아 컬렉션 ────────────────────────────────────
+
+def _drop_meta(fake_redis, name: str) -> None:
+    """Redis 메타만 지워 '고아 컬렉션'(Qdrant 에만 남은 상태)을 재현한다.
+
+    task-005 실측 상황: 메타는 없고 Qdrant 컬렉션은 살아 있어 생성은 409, upsert 는 404.
+    """
+    async def _run():
+        await fake_redis.delete(f"kbcoll:{name}")
+        await fake_redis.srem("kbindex", name)
+
+    asyncio.get_event_loop().run_until_complete(_run())
+
+
+def _qdrant_has(qdrant_client, name: str) -> bool:
+    return asyncio.get_event_loop().run_until_complete(
+        qdrant_client.collection_exists(collection_name=name)
+    )
+
+
+def test_delete_collection_qdrant_failure_keeps_meta(
+    client, admin_token, issued_key, respx_mock_embeddings, qdrant_inmemory, monkeypatch
+):
+    """Qdrant 삭제 실패 → 502 + 메타 보존. 삼키면 고아 컬렉션이 생긴다."""
+    _create_signals(client, admin_token)
+
+    async def _boom(*args, **kwargs):
+        raise RuntimeError("delete failed at http://internal-qdrant-host:6333/collections")
+
+    original_delete = qdrant_inmemory.delete_collection
+    monkeypatch.setattr(qdrant_inmemory, "delete_collection", _boom)
+
+    r = client.delete(
+        "/v1/kb/collections/signals.test",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 502, r.text
+    detail = r.json()["detail"]
+    assert "qdrant delete_collection failed" in detail
+    # 내부 호스트 URL·업스트림 본문 비노출 (task-002 R2)
+    assert "internal-qdrant-host" not in detail and "6333" not in detail
+
+    # 메타가 남아 있어야 재시도로 복구 가능하다
+    headers = {"X-API-Key": issued_key["key"]}
+    assert client.get("/v1/kb/signals.test/stats", headers=headers).status_code == 200
+    listing = client.get("/v1/kb/collections", headers=headers)
+    assert "signals.test" in [c["name"] for c in listing.json()["collections"]]
+
+    # 재삭제(정상 경로) 하면 깨끗이 지워진다.
+    # monkeypatch.undo() 는 conftest 의 fake_redis 패치까지 되돌리므로 원본만 되돌린다.
+    monkeypatch.setattr(qdrant_inmemory, "delete_collection", original_delete)
+    r2 = client.delete(
+        "/v1/kb/collections/signals.test",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["deleted_qdrant"] is True
+    assert r2.json()["deleted_meta"] is True
+
+
+@pytest.mark.parametrize("force_value", ["true", "1"])
+def test_force_delete_orphan_collection(
+    client, admin_token, respx_mock_embeddings, fake_redis, qdrant_inmemory, force_value
+):
+    """메타 없음 + Qdrant 있음 → force 삭제로 정리되고 재생성이 열린다."""
+    _create_signals(client, admin_token)
+    _drop_meta(fake_redis, "signals.test")
+
+    # force 없으면 기존 동작 유지 → 404
+    r = client.delete(
+        "/v1/kb/collections/signals.test",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 404
+    assert _qdrant_has(qdrant_inmemory, "signals.test") is True
+
+    r = client.delete(
+        f"/v1/kb/collections/signals.test?force={force_value}",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["deleted_qdrant"] is True
+    assert body["deleted_meta"] is False
+    assert _qdrant_has(qdrant_inmemory, "signals.test") is False
+
+    # 정리 후 재생성 가능
+    again = _create_signals(client, admin_token)
+    assert again.status_code == 200, again.text
+    assert again.json()["dim"] == 4
+
+
+def test_force_delete_admin_required(client, admin_token, respx_mock_embeddings, fake_redis):
+    """force 삭제도 admin 전용 — api-key 로는 불가."""
+    _create_signals(client, admin_token)
+    _drop_meta(fake_redis, "signals.test")
+    r = client.delete("/v1/kb/collections/signals.test?force=true")
+    assert r.status_code == 403
+
+
+def test_force_delete_nothing_to_delete_404(client, admin_token):
+    """메타도 Qdrant 컬렉션도 없으면 force 여도 404."""
+    r = client.delete(
+        "/v1/kb/collections/does.not.exist?force=true",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 404
+
+
+def test_delete_collection_missing_in_qdrant_cleans_meta(
+    client, admin_token, respx_mock_embeddings, fake_redis, qdrant_inmemory
+):
+    """역방향 고아(메타만 남음) → Qdrant 에 없어도 메타는 정리된다."""
+    _create_signals(client, admin_token)
+    asyncio.get_event_loop().run_until_complete(
+        qdrant_inmemory.delete_collection(collection_name="signals.test")
+    )
+    r = client.delete(
+        "/v1/kb/collections/signals.test",
+        headers={"X-Admin-Token": admin_token},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["deleted_qdrant"] is False
+    assert r.json()["deleted_meta"] is True
+
+
+def test_create_collection_orphan_gives_actionable_409(
+    client, admin_token, respx_mock_embeddings, fake_redis
+):
+    """메타 없음 + Qdrant 있음에서 생성 → 조치 가능한 409, Ollama 호출 없음."""
+    _create_signals(client, admin_token)
+    _drop_meta(fake_redis, "signals.test")
+
+    calls_before = respx_mock_embeddings.calls.call_count
+    r = _create_signals(client, admin_token)
+    assert r.status_code == 409, r.text
+    detail = r.json()["detail"]
+    assert "without metadata" in detail
+    assert "force=true" in detail
+    # dim 측정용 임베딩 호출이 검사 전에 일어나면 안 된다
+    assert respx_mock_embeddings.calls.call_count == calls_before
+
+
+def test_create_collection_qdrant_failure_leaves_no_meta(
+    client, admin_token, issued_key, respx_mock_embeddings, qdrant_inmemory, monkeypatch
+):
+    """Qdrant 생성 실패 → 502 + 메타 미생성(역방향 고아 방지), 메시지에 내부 URL 없음."""
+    async def _boom(*args, **kwargs):
+        raise RuntimeError("create failed at http://internal-qdrant-host:6333/collections")
+
+    monkeypatch.setattr(qdrant_inmemory, "create_collection", _boom)
+    r = _create_signals(client, admin_token)
+    assert r.status_code == 502, r.text
+    detail = r.json()["detail"]
+    assert "qdrant create_collection failed" in detail
+    assert "internal-qdrant-host" not in detail
+
+    listing = client.get("/v1/kb/collections", headers={"X-API-Key": issued_key["key"]})
+    assert listing.json()["collections"] == []

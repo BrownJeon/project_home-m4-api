@@ -247,6 +247,10 @@ async def fetch_news(
     if meta is None:
         try:
             await kb.create_collection(collection, model="bge-m3")
+        except kb.OrphanCollectionError as exc:
+            # 메타 없이 Qdrant 에만 남은 고아 — 삼키면 곧바로 upsert 가 404/502 로 뭉개진다.
+            # 복구 방법(force 삭제)을 그대로 올린다(task-005).
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError:
             pass  # 이미 생성된 경우 무시
 

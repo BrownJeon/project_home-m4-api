@@ -10,11 +10,18 @@
 키 스키마(Redis):
   kbcoll:<name>  → hash {model, dim, created_at}
   kbindex        → set of all collection names (관리용)
+
+정합성(task-005):
+- Redis 메타와 Qdrant 컬렉션은 별개 저장소라 한쪽만 남는 "고아" 상태가 생길 수 있다.
+  삭제는 Qdrant 가 성공(또는 이미 없음)일 때만 메타를 지우고, 그 밖의 실패는 삼키지 않는다.
+- 메타 없이 Qdrant 에만 남은 컬렉션은 `delete_collection(force=True)` 로만 정리한다.
+  dim·모델을 알 수 없는 컬렉션을 "입양"하면 벡터 의미가 깨지므로 재생성을 강제한다.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -35,6 +42,8 @@ from qdrant_client.models import (
 from . import ollama_client
 from .config import get_settings
 from .store import get_redis
+
+logger = logging.getLogger(__name__)
 
 _qdrant: Optional[AsyncQdrantClient] = None
 
@@ -65,6 +74,90 @@ def make_point_id(text: str) -> str:
     return str(uuid.UUID(h))
 
 
+# ---------- Qdrant 오류 처리 ----------
+
+class KbQdrantError(RuntimeError):
+    """Qdrant 연산 실패 — 라우트가 502 로 내보내는 판별 가능한 오류.
+
+    메시지에 내부 호스트·URL·업스트림 본문을 담지 않는다(task-002 R2). qdrant-client 예외
+    문자열에는 raw response content 가 섞여 나오므로 원문은 서버 로그에만 남기고,
+    클라이언트에는 `연산 + 예외종류 + 업스트림 status` 만 준다.
+    """
+
+    def __init__(self, operation: str, exc: Exception):
+        self.operation = operation
+        self.exc_name = type(exc).__name__
+        self.status_code = getattr(exc, "status_code", None)
+        detail = f"qdrant {operation} failed ({self.exc_name}"
+        if isinstance(self.status_code, int):
+            detail += f", upstream_status={self.status_code}"
+        super().__init__(detail + ")")
+
+
+class OrphanCollectionError(ValueError):
+    """Redis 메타는 없는데 Qdrant 에 같은 이름의 컬렉션이 남아 있는 상태.
+
+    ValueError 를 상속해 기존 생성 라우트의 409 경로를 그대로 타되, 메시지로 복구 방법을
+    알린다. 이 상태에서는 생성(409)·upsert(404) 어느 쪽도 불가능해 클라이언트가 막힌다.
+    """
+
+    def __init__(self, name: str):
+        self.name = name
+        super().__init__(
+            f"qdrant collection exists without metadata — "
+            f"DELETE /v1/kb/collections/{name}?force=true then retry"
+        )
+
+
+def _is_qdrant_not_found(exc: Exception) -> bool:
+    """컬렉션 없음(404/NotFound)은 삭제 관점에서 성공이다. 그 밖의 실패와 구분한다."""
+    if getattr(exc, "status_code", None) == 404:
+        return True
+    msg = str(exc).lower()
+    return "not found" in msg or "doesn't exist" in msg or "does not exist" in msg
+
+
+def _log_qdrant_failure(operation: str, name: str, exc: Exception) -> None:
+    # traceback 없이 한 줄 — stderr.log 비대화 방지(task-002 R2). 원문은 여기에만 남는다.
+    logger.warning(
+        "kb.qdrant_failed op=%s collection=%s exc=%s detail=%s",
+        operation, name, type(exc).__name__, repr(str(exc)[:200].replace("\n", " ")),
+    )
+
+
+async def qdrant_collection_exists(name: str) -> bool:
+    """Qdrant 쪽 실존 여부. 조회 자체가 실패하면 KbQdrantError 로 올린다(추정 금지).
+
+    `collection_exists()`(REST `/collections/{n}/exists`) 대신 목록 조회를 쓴다 —
+    운영 M4 에서 실제로 검증된 Qdrant 호출은 `get_collections()`(/health/deep 의 ping)뿐이고,
+    컬렉션 수가 수십 규모라 비용 차이가 없다. 버전 의존성을 만들지 않는 쪽을 택했다.
+    """
+    try:
+        res = await get_qdrant().get_collections()
+    except Exception as exc:
+        _log_qdrant_failure("get_collections", name, exc)
+        raise KbQdrantError("collection_lookup", exc) from exc
+    return any(c.name == name for c in getattr(res, "collections", []) or [])
+
+
+async def _qdrant_delete_collection(name: str) -> bool:
+    """Qdrant 컬렉션 삭제. 반환값은 "실제로 지웠는지".
+
+    없으면 False(성공으로 간주), 그 밖의 실패는 KbQdrantError 로 올린다 —
+    여기서 삼키면 Redis 메타만 지워져 고아 컬렉션이 생긴다(task-005 의 원인).
+    """
+    if not await qdrant_collection_exists(name):
+        return False
+    try:
+        await get_qdrant().delete_collection(collection_name=name)
+    except Exception as exc:
+        if _is_qdrant_not_found(exc):
+            return False  # 조회~삭제 사이에 사라진 경우
+        _log_qdrant_failure("delete_collection", name, exc)
+        raise KbQdrantError("delete_collection", exc) from exc
+    return True
+
+
 # ---------- Collection ----------
 
 async def create_collection(name: str, model: Optional[str] = None) -> dict:
@@ -76,18 +169,28 @@ async def create_collection(name: str, model: Optional[str] = None) -> dict:
     if await r.exists(f"kbcoll:{name}"):
         raise ValueError(f"collection {name} already exists")
 
+    # 0) 고아 감지 — 메타는 없지만 Qdrant 에 같은 이름이 있으면 생성은 409 로 실패한다.
+    #    dim 측정(Ollama 호출) 전에 잘라 불필요한 임베딩 호출을 막고, 모호한 409 대신
+    #    force 삭제 경로를 알려준다(task-005).
+    if await qdrant_collection_exists(name):
+        raise OrphanCollectionError(name)
+
     # 1) 임베딩 1회 호출로 dim 측정 — 모델별 차원이 다름 (nomic-embed-text=768 등)
     sample = await ollama_client.embeddings("dimension probe", model=model)
     dim = len(sample)
     if dim == 0:
         raise RuntimeError(f"embedding model {model} returned empty vector")
 
-    # 2) Qdrant 컬렉션 생성
-    client = get_qdrant()
-    await client.create_collection(
-        collection_name=name,
-        vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
-    )
+    # 2) Qdrant 컬렉션 생성 — 실패 시 메타를 남기지 않는다(고아 방지). 예외 원문에는
+    #    업스트림 응답 본문이 섞이므로 KbQdrantError 로 감싸 로그에만 남긴다.
+    try:
+        await get_qdrant().create_collection(
+            collection_name=name,
+            vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
+        )
+    except Exception as exc:
+        _log_qdrant_failure("create_collection", name, exc)
+        raise KbQdrantError("create_collection", exc) from exc
 
     # 3) 메타 저장
     now = datetime.now(timezone.utc).isoformat()
@@ -124,21 +227,35 @@ async def list_collections() -> list[dict]:
     return out
 
 
-async def delete_collection(name: str) -> bool:
+async def delete_collection(name: str, force: bool = False) -> dict:
+    """컬렉션 삭제. Qdrant 먼저, 성공했을 때만 Redis 메타를 정리한다.
+
+    반환: {"deleted_qdrant": bool, "deleted_meta": bool}
+    - Qdrant 삭제가 실패하면 KbQdrantError 를 올리고 **메타는 남긴다** — 메타만 지우면
+      생성(409)·upsert(404) 모두 막히는 고아 상태가 된다(task-005).
+    - force=False 이고 메타가 없으면 LookupError (기존 404 동작 유지).
+    - force=True 면 메타 없이 Qdrant 에만 남은 고아도 지운다. 양쪽 다 없으면 LookupError.
+    """
     r = get_redis()
-    if not await r.exists(f"kbcoll:{name}"):
-        return False
-    client = get_qdrant()
-    try:
-        await client.delete_collection(collection_name=name)
-    except Exception:
-        # Qdrant 컬렉션이 이미 삭제되었거나 누락된 경우도 메타는 정리한다
-        pass
-    pipe = r.pipeline()
-    pipe.delete(f"kbcoll:{name}")
-    pipe.srem("kbindex", name)
-    await pipe.execute()
-    return True
+    has_meta = bool(await r.exists(f"kbcoll:{name}"))
+    if not has_meta and not force:
+        raise LookupError(f"collection {name} not found")
+
+    deleted_qdrant = await _qdrant_delete_collection(name)
+
+    deleted_meta = False
+    if has_meta:
+        pipe = r.pipeline()
+        pipe.delete(f"kbcoll:{name}")
+        pipe.srem("kbindex", name)
+        await pipe.execute()
+        deleted_meta = True
+
+    if not deleted_meta and not deleted_qdrant:
+        # force 인데 양쪽 모두 없음 — 지울 것이 없다
+        raise LookupError(f"collection {name} not found")
+
+    return {"deleted_qdrant": deleted_qdrant, "deleted_meta": deleted_meta}
 
 
 # ---------- Items ----------
