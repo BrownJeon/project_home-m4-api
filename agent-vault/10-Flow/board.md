@@ -13,6 +13,7 @@ tags:
 ## Review
 
 ## Done
+- [[task-005-kb-collection-delete-orphan]] — KB 컬렉션 삭제 정합성·force 삭제·생성 시 고아 감지 (developer → reviewer PASS-with-conditions → 배포 `729c559`, 실제 고아 정리·재생성 확인)
 
 - ✅ **[task-002, 2026-08-28] Ollama read 타임아웃 계층화 + 타임아웃 504 구분 + 동일계열 전수점검** — **배포 대기(commit/push 없음)**
   → [[task-002-ollama-timeout-504]] 참조. VoiceVault 인계 결함. 단일 `read=300` 을 연산별

@@ -1,7 +1,7 @@
 ---
 task_id: task-005
 title: KB 컬렉션 삭제가 Qdrant 실패를 삼켜 고아 컬렉션이 남는 버그 — 삭제 정합성·force 삭제·생성 시 고아 감지
-status: doing
+status: done
 roles_involved: [leader, developer, reviewer, tester]
 related_tasks: [task-003-kb-search-outage-20260902]
 tags:
@@ -149,3 +149,10 @@ TheCareerMng 의 기반지식 재동기화(그 프로젝트 task-015)에서 `kb.
 ## Tester 기록
 
 ## 최종 요약 (사용자용 — Leader가 전체 작업 종료 후 한 번에 작성)
+
+
+- **왜 했나**: TheCareerMng 의 기반지식 재동기화(그 프로젝트 task-015)가 막혔다. `kb.thecareer` 컬렉션 삭제 뒤 재생성이 409 로 거부되고, 이후 상태는 "게이트웨이는 없다고 하는데 Qdrant 에는 있는" 교착이었다(업서트 404·생성 409).
+- **원인**: `delete_collection()` 이 Qdrant 삭제 예외를 `except Exception: pass` 로 삼킨 뒤 Redis 메타만 지웠다.
+- **고친 것**: Qdrant 삭제가 성공하거나 "없음" 일 때만 메타 정리(그 밖 실패는 502 + 메타 보존), `?force=true` 로 메타 없는 고아 컬렉션 정리, 생성 시 고아를 dim 측정 전에 감지해 복구 명령을 담은 409, 오류 메시지에서 업스트림 본문·내부 URL 제거, `/v1/news/fetch` 자동 생성도 같은 오류를 삼키지 않게.
+- **검증·배포**: 테스트 284 → 292(회귀 0), reviewer PASS-with-conditions → 배포 `729c559`. 배포 후 실제 복구: 생성 시도 409(복구 안내 확인) → `?force=true` 삭제(`deleted_qdrant:true`) → 재생성(bge-m3, dim 1024) → TheCareerMng 벡터 4,297건 업로드 성공.
+- **남은 권고**: `/v1/news/fetch` 고아 409 회귀 테스트 추가, `requirements-dev.txt` 의 `fakeredis==2.26.1` 핀 상향(redis 8.0.1 과 비호환), `kb_create_collection` 의 포괄 `except Exception` 원문 노출 여지 정리.
