@@ -113,6 +113,7 @@ Leader에게 배정받은 `agent-vault/10-Flow/tasks/<task-id>-<slug>.md` 파일
 - `httpx.MockTransport` 또는 `respx` — Ollama 호출 mock
 - `fakeredis` — Redis 의존 코드 격리
 - `fastapi.testclient.TestClient` — 라우트 통합 테스트
+- **검증 산출물**: 검증 중 만든 임시 파일(스크린샷·덤프·로그)은 `/tmp/qa-artifacts/home-m4-api/<task-id>/` 에만 만들고 판정 직후 삭제한다 — 프로젝트 트리에 남기지 않는다. 정본 [`docs/browser-verification.md` §5](../../../docs/browser-verification.md)
 
 ## 참조 문서
 - [home-m4-api/AGENTS.md](../../AGENTS.md)
