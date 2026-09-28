@@ -49,17 +49,23 @@
     "PYTEST_ADDOPTS": "-q"
   },
   "hooks": {
+    "PreToolUse": [
+      { "matcher": "^(Bash|Agent|Task)$", "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/codex-switch/guard.sh\"", "timeout": 10 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/codex-switch/guard.sh\"", "timeout": 10 } ] }
+    ],
     "SessionStart": [
-      { "matcher": "", "hooks": [ { "type": "command", "command": "bash /home/brownjeon/NFS/homes/brownjeon/project/.claude/hooks/agent-vault/context-inject.sh" } ] }
+      { "matcher": "", "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/agent-vault/context-inject.sh\"" } ] }
     ],
     "SubagentStart": [
-      { "matcher": "", "hooks": [ { "type": "command", "command": "bash /home/brownjeon/NFS/homes/brownjeon/project/.claude/hooks/agent-vault/context-inject.sh" } ] }
+      { "matcher": "", "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/agent-vault/context-inject.sh\"" } ] }
     ],
     "SubagentStop": [
-      { "matcher": "", "hooks": [ { "type": "command", "command": "bash /home/brownjeon/NFS/homes/brownjeon/project/.claude/hooks/agent-vault/log-gate.sh" } ] }
+      { "matcher": "", "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/agent-vault/log-gate.sh\"" } ] }
     ],
     "TaskCompleted": [
-      { "hooks": [ { "type": "command", "command": "bash /home/brownjeon/NFS/homes/brownjeon/project/.claude/hooks/agent-vault/log-gate.sh" } ] }
+      { "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/../.claude/hooks/agent-vault/log-gate.sh\"" } ] }
     ]
   }
 }
