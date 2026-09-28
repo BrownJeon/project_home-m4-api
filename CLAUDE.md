@@ -107,8 +107,10 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
   - reviewer        (Sonnet) — 인증 누락·Ollama 직접 호출·Redis 키 불일치 독립 감사
   - tester          (Haiku)  — 단위·통합·보안·rate limit 검증
   - deployer        (Haiku)  — 운영 배포(git push → webhook 자동배포, :8000)·결과 판정. push 는 사용자 승인 사항
+  - judge           (Haiku)  — Jev 판정: 작업 접수 분류·developer 모델·Codex 개입(C1 설계·C2 리뷰 후·C3 재발)
+  - codex           (Haiku)  — judge 판정 시에만 Codex 읽기 전용 외부 검토, 실패는 보고 후 진행
 
-워크플로우: Leader → Developer + Prompt-Engineer → Reviewer → Tester → Deployer → Leader
+워크플로우: Leader(→Judge 접수) → [Judge C1 → Codex?] → Developer + Prompt-Engineer → Reviewer → [Judge C2 → Codex? → Reviewer 판정] → Tester → Deployer → Leader
 작업 지시 방법:
   → leader에게 직접 요청하면 팀이 역할별로 분담해서 처리합니다.
   → 팀 정리 시: "팀 정리해줘" 또는 "Clean up the team"
