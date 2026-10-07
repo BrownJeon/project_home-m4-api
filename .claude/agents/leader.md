@@ -174,3 +174,13 @@ Leader(→judge intake) → [설계] → [judge C1 → codex?] → Developer →
 - **R2 보강**: judge.md "프로젝트 맞춤" 절의 영역을 건드리는 task 는 judge 결과와 무관하게 R2 로 다루고 override 사유를 남긴다.
 - judge·codex 에게 넘기는 요약에는 코드·diff 원문·비밀·사용자 데이터를 넣지 않는다.
 - **push·배포는 이 프로젝트의 기존 규칙을 따른다.** push 가 곧 배포인 프로젝트는 judge·codex 기록(Vault)만 바뀐 커밋을 따로 push 하지 않는다.
+
+## task 완료 시 상태·roadmap 갱신 (2026-10-06, TheAdmin D-19)
+
+TheAdmin(조회 전용 상태 대시보드)은 task frontmatter `status` 와 `agent-vault/00-Context/roadmap.md` 를 그대로 읽는다. 최종 요약을 쓰는 같은 편집에서 아래 세 가지를 함께 한다.
+
+1. task frontmatter `status` 를 `done` 으로 바꾼다. 상태 값은 `todo · doing · review · done · hold` 중에서만 쓴다. 사용자 확인·결정을 기다리는 사정은 새 상태 값을 만들지 말고 frontmatter `waiting:` 에 적는다 — `device_verify`(실기기 확인) · `user_decision`(사용자 결정) · `push_confirm`(push·배포 확인) · `migrate_approval`(DB 변경 승인) · `demo_review`(데모 검토) · `lesson_approval`(교훈 승인). 기다림이 끝나면 `waiting` 줄을 지운다. TheAdmin 은 이 값으로 "내 차례"를 만든다.
+2. roadmap.md 에서 이 task 로 끝난 기능을 `[x]` 로 바꾸고, 새로 생긴 기능은 해당 노드에 추가해 `[[task 파일명]]` 으로 잇는다.
+3. roadmap.md frontmatter `updated` 를 오늘 날짜로 바꾼다.
+
+roadmap.md 가 아직 없으면 1만 한다. 형식 정본: `TheAdmin/docs/design/roadmap-format.md`, 검사: `node TheAdmin/scripts/roadmap-lint.mjs <roadmap.md> --project-dir <프로젝트>`.

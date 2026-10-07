@@ -1,7 +1,7 @@
 ---
 id: task-002
 title: Ollama 호출 타임아웃 계층화 + 타임아웃 504 구분 + 동일계열 전수점검
-status: doing
+status: done
 created: 2026-08-28
 owner: leader
 tags:
