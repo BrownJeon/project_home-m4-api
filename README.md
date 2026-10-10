@@ -42,6 +42,9 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | GET | `/admin/keys` | API key 목록 |
 | DELETE | `/admin/keys/{key}` | 비활성화 |
 | GET | `/admin/usage/{key}` | 오늘 호출 수 |
+| GET | `/observe/keys` | 키 목록(읽기 전용, **X-Observer-Token**) — `key_id`·project·created_at·disabled·rpm·rpd·`allowed_collections` 개수(`"all"`=전체). 키 원문·미리보기·컬렉션 이름 없음 |
+| GET | `/observe/usage?days=N` | 날짜 × key_id × 라우트 템플릿 × 상태 등급별 횟수·평균/최대 지연 + 키별 일 호출 수(`usage:*`). N=1~90, 기본 7, 범위 밖 422 (X-Observer-Token) |
+| GET | `/observe/summary` | 오늘·최근 7일 총 호출·등급별 수·오류율·429 수·키별 상위 5 라우트 (X-Observer-Token) |
 
 ---
 
@@ -240,6 +243,45 @@ tail -f ~/ai-api-local-logs/stderr.log
 ps aux | grep "uvicorn app.main:app"   # 정확히 1개만 떠 있어야 정상
 ```
 
+### 7) 읽기 전용 관측 토큰·요청 계량 (task-006)
+
+조회 전용 대시보드(TheAdmin)가 **관리자 토큰 없이** 사용량을 읽게 하는 경로다. 관측 토큰은 `/observe/*` 만 열고,
+`/admin/*`·KB 생성·삭제·dataset·news 등 쓰기·관리 경로에는 쓸 수 없다. 관리자 토큰으로도 `/observe/*` 는 열리지 않는다.
+
+**설정 (운영자 직접 — `.env` 는 git push 로 전달되지 않는다)**
+```bash
+# M4 에서. 실체 파일은 ~/services/home-m4-api/.env (~/home-m4-api-run/.env 는 그 링크, §6 참조)
+openssl rand -hex 32                      # ADMIN_TOKEN 과 다른 새 값, 최소 32자(이 명령은 64자)
+# .env 에 한 줄 추가:  OBSERVER_TOKEN=<위에서_만든_값>
+# 이후 uvicorn 재기동(설정은 기동 때 읽는다) — 재기동 방법은 §6·트러블슈팅 표
+curl -s http://192.168.219.100:8000/observe/summary -H "X-Observer-Token: <OBSERVER_TOKEN>"
+```
+- 미설정이면 `/observe/*` 는 **503** (`OBSERVER_TOKEN not configured`), 기존 기능 영향 없음.
+  **최소 32자** — 짧으면 503(`too short`). 무효 토큰 시도는 분당 상한을 소진하지 않으므로(정상 수집기 잠금 방지) 길이로 대입을 막는다.
+  `ADMIN_TOKEN` 과 같은 값이면 503(`must differ`) — 권한을 섞지 않는다.
+- 헤더 없음 401 · 틀림 403 · 관측 토큰 요청 **분당 60회** 초과 429(`Retry-After`) · `/observe/*` 응답은 성공·오류(401·403·422·429·503) 모두 `Cache-Control: no-store`.
+
+**계량** — 배포 즉시 모든 요청을 집계한다(설정 불필요, 요청당 Redis 파이프라인 1회, 응답 후 기록).
+
+| Redis 키 | 형태 | 내용 |
+|---|---|---|
+| `metr:<YYYY-MM-DD>` | hash | `<key_id>\|<METHOD> <라우트 템플릿>\|<등급>` → 횟수, 같은 필드 + `\|ms` → 지연 합(ms) |
+| `metr:max:<YYYY-MM-DD>` | zset | 같은 필드 → 최대 지연(ms). `ZADD GT` 로 원자 갱신 — **Redis ≥ 6.2 필요**. 6.2 미만이면(같은 파이프라인의 다른 명령은 성공하고 ZADD 만 문법 오류로 거부될 때만 판정) 그 날은 max 만 건너뛰고(`max_ms` 0.0, 로그 `metering_max_disabled` 1줄) 횟수·합은 정상 기록 |
+
+- 날짜 UTC, TTL 90일(기존 `usage:*` 와 같음). 등급 `2xx`·`3xx`·`4xx`·`5xx`, **429 는 `4xx` 와 따로**.
+- `key_id` = `sha256(키)` hex 앞 12자(유효 키만), 관측 토큰 요청은 `observer`, 그 외(무효 키·`/health`·관리자 경로) `-`.
+  새로 발급하는 키는 `apikey:<key>` 해시에 `key_id` 필드도 저장한다(기존 키는 조회 때 계산).
+- 라우트는 **템플릿**(`/v1/kb/{collection}/search`)만 남긴다. 실제 컬렉션·파일 이름, 요청 본문·쿼리·헤더 값은 기록하지 않는다.
+  매칭 안 된 경로는 `(unmatched)`, 표준 외 메서드는 `OTHER`.
+- **지연 = 응답 시작(헤더 전송)까지.** 스트리밍·파일 다운로드의 본문 전송 시간은 넣지 않는다.
+- `summary` 의 `error_rate` = 5xx/전체, `client_error_rate` = 4xx(429 제외)/전체, 429 는 `rate_limited_429` 로 따로.
+- `usage` 의 `calls_by_key` 는 기존 `usage:<key>:<day>`(인증 통과 호출 수, 429 제외) 를 key_id 로 묶은 값이다 — `routes` 합계와 다를 수 있다.
+- Redis 장애·지연(1초 초과) 시 계량만 건너뛰고 원 요청은 그대로 응답한다. 로그는 `metering_write_failed error=… suppressed=… dropped=…` 1분에 한 줄.
+- 자원 상한: 동시 계량 쓰기 **32개**까지(넘으면 그 요청은 계량 생략), 쓰기 **연속 3회 실패 시 10초간** 쓰기 시도 중단(회로 차단기, 이후 자동 재시도·성공 시 복귀).
+  Redis 가 멈춰도 연결·fd 가 요청 수만큼 쌓여 `/health`(워치독 판정) 가 실패하지 않게 하는 장치다. 차단기는 연결·타임아웃 실패만 센다(Redis 가 명령을 거부한 오류는 세지 않음).
+  생략한 건수는 로그 `dropped=` — 실패가 없어도 생략이 있으면 `metering_dropped dropped=N` 1분 1줄.
+- **기동 직후 첫 동시 폭주에서는 일부 계량이 건너뛰어질 수 있다**(Redis 연결을 새로 맺는 동안 동시 32 상한 초과). 이때 `/observe` 의 라우트 합계가 `usage:*`(`calls_by_key`) 보다 작게 보이며, 건너뛴 수는 `metering_dropped` 로그에만 남는다.
+
 ---
 
 ## 새 프로젝트에 API 키 발급하기
@@ -342,7 +384,7 @@ export const ai = {
 
 - **API key 영속**: Redis RDB(`/opt/homebrew/var/db/redis/dump.rdb`) — 기본 활성. M4 재부팅 시 키 보존
 - **Rate limit**: 분당 + 일별 (env로 default 설정, key 발급 시 override). 초과 시 429 + `Retry-After` 헤더
-- **호출 로깅**: `usage:<key>:<day>` 카운터(90일 보관). 별도 access log 필요하면 uvicorn `--access-log` 활용
+- **호출 로깅**: `usage:<key>:<day>` 카운터(90일 보관) + 라우트·등급·지연 계량 `metr:*`(90일, §6-7). 조회는 `/observe/*`(X-Observer-Token). 별도 access log 필요하면 uvicorn `--access-log` 활용
 - **모델 선택**: 기본 `llama3` (8B, 빠름). 복잡한 추론은 요청 시 `model: "llama3.3"` 명시
 - **외부 노출**: nginx `api.미라클펭귄.com`은 Authelia + Authelia 통과 시에만 호출 가능. 내부 PM2 서비스는 `192.168.219.100:8000` 직접 사용 (Authelia 우회)
 
@@ -350,6 +392,7 @@ export const ai = {
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
+| `503 OBSERVER_TOKEN not configured` | `.env` 의 `OBSERVER_TOKEN` 누락(관측 경로만 영향) | §6-7 대로 `.env` 에 추가 후 재기동 |
 | `503 ADMIN_TOKEN not configured` | `.env`의 `ADMIN_TOKEN` 누락 | `~/home-m4-api-run/.env` 수정 + `pkill -f "uvicorn app.main:app"` 후 워치독이 1분 내 자동 재기동(또는 README §6 재기동 커맨드 수동 실행) |
 | `502 LLM returned non-JSON` | LLM이 JSON 외 텍스트 동반 출력 | 프롬프트 `temperature` 낮추기, system 프롬프트에 "JSON 외 텍스트 금지" 강조 |
 | `429 rate limit exceeded` | 분당/일별 한도 초과 | admin endpoint로 키의 `rpm/rpd` 조정 후 재발급 |

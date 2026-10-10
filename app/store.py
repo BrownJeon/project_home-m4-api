@@ -1,11 +1,16 @@
 """Redis 연결 + API key·rate limit 영속 데이터.
 
 키 스키마:
-  apikey:<key_value>   → hash {project, created_at, rpm, rpd, disabled, allowed_collections}
+  apikey:<key_value>   → hash {project, created_at, rpm, rpd, disabled, allowed_collections, key_id}
   apikey:index         → set of all keys (관리용)
   rl:min:<key>:<minute_bucket> → counter (TTL 90s)
   rl:day:<key>:<day>           → counter (TTL 25h)
   usage:<key>:<day>            → counter (관리자 통계)
+  rl:obs:<minute_bucket>       → counter (관측 토큰 분당 상한, TTL 90s)
+  metr:<day> / metr:max:<day>  → 요청 계량 (app/metering.py 참조)
+
+key_id (task-006): sha256(key) hex 앞 12자. 관측 경로·계량에서 키 원문 대신 쓰는 식별자.
+발급 시 apikey 해시에 저장하고, 그 이전 키는 조회 때 계산한다(마이그레이션 불필요).
 
 allowed_collections 정책 (B-7 Phase 1.5):
 - 빈 문자열 또는 "*"  → 모든 컬렉션 허용 (하위호환, default)
@@ -14,6 +19,7 @@ allowed_collections 정책 (B-7 Phase 1.5):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 from datetime import datetime, timezone
@@ -31,6 +37,10 @@ def get_redis() -> redis_async.Redis:
     if _pool is None:
         _pool = redis_async.from_url(get_settings().redis_url, decode_responses=True)
     return _pool
+
+
+def key_id_of(key: str) -> str:
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:12]
 
 
 def _new_key_value(prefix: str = "mk") -> str:
@@ -56,6 +66,7 @@ async def create_api_key(
         "rpd": str(rpd or s.default_rate_limit_per_day),
         "disabled": "0",
         "allowed_collections": json.dumps(scopes, ensure_ascii=False),
+        "key_id": key_id_of(key),
     }
     pipe = r.pipeline()
     pipe.hset(f"apikey:{key}", mapping=payload)
@@ -132,6 +143,61 @@ async def list_api_keys() -> list[dict]:
             # 키 값은 일부만 노출 (전체 노출은 보안 위험)
             out.append({"key_preview": k[:8] + "..." + k[-4:], **info})
     return out
+
+
+async def list_keys_for_observer() -> list[dict]:
+    """관측용 키 목록 — 키 원문·미리보기·컬렉션 이름을 담지 않는다."""
+    r = get_redis()
+    out = []
+    for k in await r.smembers("apikey:index"):
+        info = await get_api_key(k)
+        if info is None:
+            continue
+        scopes = info["allowed_collections"]
+        out.append({
+            "key_id": key_id_of(k),
+            "project": info["project"],
+            "created_at": info["created_at"],
+            "disabled": info["disabled"],
+            "rpm": info["rpm"],
+            "rpd": info["rpd"],
+            "allowed_collections": "all" if "*" in scopes else len(scopes),
+        })
+    out.sort(key=lambda x: (x["project"], x["created_at"], x["key_id"]))
+    return out
+
+
+async def daily_calls_by_key_id(days: list[str]) -> dict[str, dict[str, int]]:
+    """기존 usage:<key>:<day> 카운터를 key_id 기준으로 묶는다 → {day: {key_id: calls}}."""
+    r = get_redis()
+    keys = sorted(await r.smembers("apikey:index"))
+    out: dict[str, dict[str, int]] = {d: {} for d in days}
+    if not keys or not days:
+        return out
+    names = [f"usage:{k}:{d}" for d in days for k in keys]
+    vals = await r.mget(names)
+    i = 0
+    for d in days:
+        for k in keys:
+            v = vals[i]
+            i += 1
+            if v:
+                out[d][key_id_of(k)] = int(v)
+    return out
+
+
+async def incr_observer_rate(limit_per_min: int) -> tuple[bool, int]:
+    """관측 토큰 요청 분당 상한. (허용 여부, Retry-After 초)."""
+    r = get_redis()
+    now = datetime.now(timezone.utc)
+    bucket = f"rl:obs:{now.strftime('%Y%m%d%H%M')}"
+    pipe = r.pipeline()
+    pipe.incr(bucket)
+    pipe.expire(bucket, 90)
+    cur, _ = await pipe.execute()
+    if int(cur) > limit_per_min:
+        return False, 60 - now.second
+    return True, 0
 
 
 async def get_usage(key: str, day: str) -> int:

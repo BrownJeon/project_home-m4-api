@@ -18,7 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import ollama_client
 from .config import get_settings
 from .errors import install_error_handlers
-from .routes import admin, analyze, chat, dataset, embed, finetune, health, image, kb, market_context, video
+from .metering import MeteringMiddleware
+from .routes import admin, analyze, chat, dataset, embed, finetune, health, image, kb, market_context, observe, video
 
 
 @asynccontextmanager
@@ -44,6 +45,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # task-006: 마지막에 추가 = 가장 바깥(ServerErrorMiddleware 바로 안쪽). CORS preflight·500 까지 계량한다.
+    app.add_middleware(MeteringMiddleware)
 
     # task-002 R2: httpx 업스트림 예외 → 504/503/502 판별 가능한 바디.
     # 라우트별 try/except 대신 전역 등록 — 누락 자체를 구조적으로 막는다.
@@ -60,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(finetune.router, tags=["finetune"])
     app.include_router(dataset.router, tags=["dataset"])
     app.include_router(admin.router, tags=["admin"])
+    app.include_router(observe.router, tags=["observe"])
     app.include_router(image.router, tags=["image"])
     app.include_router(video.router, tags=["video"])
 
@@ -110,6 +114,9 @@ def create_app() -> FastAPI:
                 "GET    /admin/keys",
                 "DELETE /admin/keys/{key}",
                 "GET    /admin/usage/{key}",
+                "GET    /observe/keys (X-Observer-Token)",
+                "GET    /observe/usage?days=1..90 (X-Observer-Token)",
+                "GET    /observe/summary (X-Observer-Token)",
             ],
         }
 

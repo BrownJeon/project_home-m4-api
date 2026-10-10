@@ -44,3 +44,28 @@ def test_valid_key_passes_auth_layer(client, issued_key, respx_mock_ollama):
     )
     assert r.status_code == 200
     assert r.json()["dim"] == 3
+
+
+# ---- task-006: 계량용 key_id 는 유효 키에만, 원문 대신 해시 앞 12자 ----
+
+async def test_valid_key_metered_by_key_id(client, issued_key, respx_mock_ollama, fake_redis):
+    import hashlib
+
+    from app.metering import day_of
+
+    key = issued_key["key"]
+    client.post("/v1/embed", headers={"X-API-Key": key}, json={"text": "hi"})
+    kid = hashlib.sha256(key.encode()).hexdigest()[:12]
+    h = await fake_redis.hgetall(f"metr:{day_of()}")
+    assert h[f"{kid}|POST /v1/embed|2xx"] == "1"
+    assert key not in repr(h)
+
+
+async def test_disabled_key_metered_as_anonymous(client, issued_key, admin_token, fake_redis):
+    from app.metering import day_of
+
+    key = issued_key["key"]
+    client.delete(f"/admin/keys/{key}", headers={"X-Admin-Token": admin_token})
+    client.post("/v1/embed", headers={"X-API-Key": key}, json={"text": "hi"})
+    h = await fake_redis.hgetall(f"metr:{day_of()}")
+    assert h["-|POST /v1/embed|4xx"] == "1"

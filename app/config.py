@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     log_level: str = "info"
 
     admin_token: str = ""
+    # task-006: 읽기 전용 관측 토큰(X-Observer-Token). ADMIN_TOKEN 과 별개 값이어야 한다.
+    # 비어 있으면 /observe/* 는 503 — 기존 기능에는 영향 없음.
+    observer_token: str = ""
 
     ollama_base: str = "http://localhost:11434"
     # 기본 chat/generate 모델 — 구 llama3(8B 초판, context 8K) 대비 context 128K·추론/JSON 개선.

@@ -84,3 +84,37 @@ def test_create_key_validates_project_length(client, admin_token):
         json={"project": "x"},
     )
     assert r.status_code == 422
+
+
+# ---- task-006: compare_digest 전환 후에도 응답 규칙 그대로 ----
+
+def test_admin_non_ascii_token_403_not_500(client):
+    """compare_digest 는 비ASCII str 에 TypeError — bytes 비교로 403 을 유지해야 한다."""
+    r = client.get("/admin/keys", headers={"X-Admin-Token": "t\xe9st".encode("latin-1")})
+    assert r.status_code == 403
+
+
+def test_admin_token_prefix_rejected(client, admin_token):
+    r = client.get("/admin/keys", headers={"X-Admin-Token": admin_token[:-1]})
+    assert r.status_code == 403
+    r = client.get("/admin/keys", headers={"X-Admin-Token": admin_token + "x"})
+    assert r.status_code == 403
+
+
+def test_admin_outputs_unchanged_by_key_id(client, admin_token):
+    """key_id 는 Redis 해시에만 추가 — 관리자 응답 형태는 그대로."""
+    headers = {"X-Admin-Token": admin_token}
+    created = client.post("/admin/keys", headers=headers, json={"project": "shape"}).json()
+    assert set(created) == {"key", "project", "created_at", "rpm", "rpd", "disabled", "allowed_collections"}
+    listed = client.get("/admin/keys", headers=headers).json()["keys"][0]
+    assert set(listed) == {"key_preview", "project", "created_at", "rpm", "rpd", "disabled", "allowed_collections"}
+
+
+def test_observer_token_rejected_on_admin_routes(client, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("OBSERVER_TOKEN", "observer-only-token-0123456789abcdef")
+    get_settings.cache_clear()
+    for headers in ({"X-Admin-Token": "observer-only-token-0123456789abcdef"}, {"X-Observer-Token": "observer-only-token-0123456789abcdef"}):
+        assert client.get("/admin/keys", headers=headers).status_code == 403
+        assert client.post("/admin/keys", headers=headers, json={"project": "evil"}).status_code == 403

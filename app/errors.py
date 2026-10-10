@@ -26,6 +26,8 @@ import logging
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
@@ -181,6 +183,19 @@ _HANDLERS: tuple[tuple[type[Exception], object], ...] = (
 )
 
 
+# task-006: /observe/* 는 성공·오류 모두 no-store. 라우터 의존성이 단 헤더는 검증 오류(422)
+# 응답에 붙지 않으므로 여기서 보강한다. 다른 경로의 422 는 FastAPI 기본 응답 그대로.
+_NO_STORE_PREFIX = "/observe/"
+
+
+async def _handle_validation(request: Request, exc: RequestValidationError):
+    response = await request_validation_exception_handler(request, exc)
+    if request.url.path.startswith(_NO_STORE_PREFIX):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for exc_type, handler in _HANDLERS:
         app.add_exception_handler(exc_type, handler)  # type: ignore[arg-type]
+    app.add_exception_handler(RequestValidationError, _handle_validation)  # type: ignore[arg-type]
