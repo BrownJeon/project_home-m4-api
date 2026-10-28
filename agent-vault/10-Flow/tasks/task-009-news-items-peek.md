@@ -1,7 +1,7 @@
 ---
 task_id: task-009
 title: 뉴스 수집 응답에 기사 메타(링크·GUID·발행시각·피드) 추가 + KB 저장에 출처 메타 보존 + 저장 없는 조회(peek) 모드
-status: doing
+status: done
 waiting: []
 roles_involved: [leader, judge, developer, reviewer, tester, codex, deployer]
 related_tasks: [task-007-news-kb-date-normalize-and-us-feed, task-008-news-multi-feed]
@@ -112,6 +112,17 @@ updated: 2026-10-28
 
 ## Deployer 기록
 
+사용자 승인 원문 (2026-10-28 18:1x): "D2에 대해서 푸시진행해주고 나머지는 권고안대로 진행해줘." — 승인 범위는 아래 커밋 2개뿐.
+
+| 시각 | 커밋 | 포함 작업 | webhook 결과 | /health | 결과 | 비고 |
+|------|------|-----------|-------------|---------|------|------|
+| 2026-10-28 09:46 (webhook 로그 기록 시각 `09:46:45`~`09:46:56`, 시간대 미확인) | `0e3b0d0` (push 범위 `3f3ae62..0e3b0d0`, 커밋 2개) | task-009 (`0e3b0d0`), task-008 문서 (`70e7a93`, 문서 전용) | `>>> OK sha=0e3b0d08b5736527b43039f4f4a118489697ce83 port=8000` (sha 일치) | 200 `{"status":"ok"}` | ✅ ok (`deploy_status=ok`) | 사용자 승인 후 push. `/health/deep` = `{"ollama":true,"redis":true,"qdrant":true}`. uvicorn 포트 8000 프로세스 1개(pid 62402). 소비 프로젝트 `peek` 실호출·기능 확인은 Leader 몫(미수행). |
+
+- push 직전 webhook 마지막 OK: `>>> OK sha=3f3ae62db376abceb69e9dcd5d52eed6f75c3b36 port=8000` (04:59:41, 이전 배포 — 이번 판정에 쓰지 않음).
+- 이번 push 로그 판정: `START sha=0e3b0d0` → `Install Python deps` → `OK sha=0e3b0d0…` → `END exit=0`. 실패 표식 없음.
+- `git fetch` 시 Synology `@eaDir` ref 오류(`failed to store: -25308`)는 로그에 나왔으나 push 와 무관 — 건드리지 않음.
+- NOT_VERIFIED: 소비 프로젝트 기능 확인, 운영 M4 의 `peek` 실호출, `/v1/chat`·KB 검색 실호출(이번 배포 범위는 뉴스 수집 응답 확장이라 Deployer 확인 항목 밖으로 두고 Leader 가 판단).
+
 ## Leader 기록
 
 - [18:1x] 접수. 역할 문서(10-28 17:52~17:55 갱신분)·CLAUDE.md 재독 후 시작. 로컬 미푸시 커밋 `70e7a93`(task-008 문서)이 있고 작업 트리에 다른 세션의 `.claude/agents/*`·`.codex/agents/*` 수정이 있다 — 스테이징하지 않는다.
@@ -122,5 +133,19 @@ updated: 2026-10-28
 - [18:4x] `docs/local-llm.md` §9.8 신규(뉴스 수집 계약 — `mode`·`items`·`source_url` 이름 주의·호출자 주의)와 변경 이력 1행 추가(Leader 소유 문서, 메인 트리). README 에는 뉴스 수집 항목이 원래 없어 손대지 않았다.
 - [18:5x] **Codex C2 결과(지적 0건, status=done, 호출 1/4) 처리**: 채택·오탐 판정할 지적이 없어 Developer 재수정·Reviewer 재순환은 없다. Reviewer 의 독립 PASS 는 Codex 결과와 무관하게 유지된다. 4D Discernment: Codex 가 밝힌 **검토하지 못한 범위**(task 파일이 스냅샷에 없어 원문 요구사항 대조 불가, pytest 미실행 — 정적 분석만)를 "전체 검증 통과"로 확대하지 않는다 — 요구사항 대조는 Reviewer(task 파일 직접 대조)가, 실행 검증은 Tester 가 맡는다. `base_source=HEAD_fallback` 은 worktree 에 task 파일이 없어서이며 변경이 미커밋 작업 트리라 빠진 커밋은 없다.
 - [18:5x] Tester(Haiku) 배정: 기존 4건 기대값 갱신(엄격 `==` 유지) + `tests/test_news_items_peek.py` 신규. 실행 결과를 받으면 Leader 가 직접 시험 재실행과 간단한 변이 확인(peek 분기를 깨 보기)으로 독립 확인한다.
+- [18:5x] **Tester PASS 독립 확인(Leader)**: worktree 전체 pytest 재실행 631 passed·1 skipped·실패 0(Tester 보고와 일치). 구현 변이 6종(peek 분기 제거·링크 스킴 검사 제거·링크 공백 검사 제거·`isPermaLink=false` 대체 허용·guid 상한 확대·제목 절단 제거)을 일회용 복사본에 각각 주입해 시험이 모두 실패함을 확인 — 시험이 빈 단언이 아니다. 메인 트리 반영 후 4개 파일 sha256 일치 확인, 커밋 `0e3b0d0`(명시 경로 7개).
+- [18:5x] **배포 후 독립 확인(Leader, 18:4x~18:5x)**: webhook 로그 `>>> OK sha=0e3b0d08… port=8000`(이번 커밋과 일치)·`/health` ok·`/health/deep` ollama/redis/qdrant 모두 true. **운영 `peek` 실호출**(읽기 전용, 관리자 토큰 미출력): 국내 100건·해외 80건(CNBC 30·MarketWatch 10·Bloomberg 20·Yahoo 20) 모두 link/guid/published_at/title null 0건, `mode=peek`·`upserted=0`·기존 7키 유지, 0.1~0.5초. 소비 경로 확인: KB 검색(StockInvest 가 쓰는 `news.kr_market` 검색)이 배포 전과 같은 결과. 확인하지 못한 것: 실제 `ingest` 1회의 payload 에 새 메타가 저장되는지(운영 KB 쓰기라 일부러 하지 않음 — 내일 06:00 정기 수집 뒤 읽기로 확인), `/v1/chat` 등 다른 라우트.
 
 ## 최종 요약
+
+### [task-009] M4 뉴스 수집 응답에 기사 메타(링크·GUID·발행시각·피드) 추가 + 저장 없는 조회(peek) 모드
+
+- **상태**: 완료·운영 반영됨(2026-10-28 18:4x).
+- **무엇이 바뀌었나**: `POST /v1/news/fetch` 가 기사별 `items`(링크·GUID·제목·발행시각·피드 호스트)와 `mode` 를 돌려주고, KB 에 저장하는 메타에 출처 링크·GUID·피드 호스트가 더해진다. `mode: "peek"` 은 KB 에 아무것도 쓰지 않고 피드만 읽어 같은 정보를 돌려준다. 기존 응답 키 7개와 포인트 ID 규칙은 그대로다(하위 호환). 목적은 StockInvest 가 "기사를 언제 처음 봤는가"를 자기 DB 에 영구 보존하게 하는 것이다(M4 는 같은 본문을 다시 적재하면 최초 관측 시각을 덮어쓰기 때문).
+- **배포**: 커밋 `0e3b0d0` + 문서 `70e7a93`, 2026-10-28 18:46 KST(webhook 로그 09:46 UTC), 사용자 승인("D2에 대해서 푸시진행해주고 …") 후 push → 자동배포, 결과 `>>> OK … port=8000`. 같은 배포에 실린 다른 작업: task-008 문서 전용 커밋. 의존성·환경변수 변경 없음.
+- **영향받는 소비 프로젝트**: 응답은 가산 전용이라 StockInvest·VoiceVault 등 기존 호출에 영향 없음. 확인함: StockInvest 가 쓰는 KB 검색이 배포 전과 같은 결과. **주의**: `peek` 응답의 `upserted: 0` 을 StockInvest T-106(뉴스 0건 감시)에 넘기면 거짓 경고가 나므로 StockInvest T-116 에서 막는다.
+- **AI 가 검증한 것**: Reviewer PASS(낮음 3건, 모두 호출자 처리로 합의) · Codex C2 지적 0건(정적 검토 — task 파일 대조·pytest 실행은 못 함) · Tester 631 passed(기준 590 + 신규 41) 후 Leader 가 재실행·변이 6종으로 독립 확인 · 배포 후 운영 `peek` 실호출(국내 100건·해외 80건, link/guid 누락 0). **못 한 것**: 실제 `ingest` 의 payload 저장 확인(내일 06:00 이후 읽기로 확인 예정), 린터(ruff 미설치).
+- **👉 사용자가 확인할 것**: 없음(사용자 화면 변화 없음). AI 가 내일 06:00 정기 수집 뒤 KB payload 에 `source_url`·`guid`·`feed_host` 가 붙었는지 읽기 전용으로 확인한다.
+- **👉 사용자가 결정할 것**: 없음.
+- **남은 일**: StockInvest T-115(국내 15:30 수집·건수 100)·T-116(앱 쪽 캡처)이 이 응답을 쓴다. 유니코드 서식 문자·링크 내부주소 거부는 M4 가 아니라 T-116 검증기가 맡는다(`docs/local-llm.md §9.8` 에 명시).
+- **이슈·위험**: 같은 본문을 다시 수집하면 KB payload 전체(`ingested_at` 포함)가 교체되는 구조는 그대로다 — 최초 관측 증거는 StockInvest DB 가 보존한다. httpx 가 피드 URL 전체를 INFO 로그로 남기는 기존 동작(피드 URL 은 공개 설정값, 이번 범위 밖).
