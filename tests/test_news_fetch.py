@@ -12,6 +12,7 @@
 .env 의 NEWS_* 값에 의존하지 않도록 라우트 설정은 환경변수만 읽게 바꿔 둔다(아래 autouse).
 """
 import time
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -26,7 +27,12 @@ KR_RSS_URL = "https://www.yna.co.kr/rss/economy.xml"
 US_RSS_URL = "https://www.cnbc.com/id/100003114/device/rss/rss.html"
 OLD_DJ_URL = "https://feeds.a.dj.com/rss/RSSMarketsMain.xml"
 RSS_ACCEPT = "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
-NEWS_ENV_VARS = ("NEWS_KR_RSS_URL", "NEWS_US_RSS_URL", "NEWS_FETCH_USER_AGENT", "NEWS_FETCH_MAX_ITEMS")
+NEWS_ENV_VARS = (
+    "NEWS_KR_RSS_URL", "NEWS_US_RSS_URL", "NEWS_KR_RSS_URLS", "NEWS_US_RSS_URLS",
+    "NEWS_FETCH_USER_AGENT", "NEWS_FETCH_MAX_ITEMS",
+)
+# task-008: 응답 fresh 계산 시각 고정(MIXED_RSS 의 10-28 기사 2건이 72시간 안).
+FIXED_NOW = datetime(2026, 10, 29, 0, 0, 0, tzinfo=timezone.utc)
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +41,13 @@ def _isolate_news_settings(monkeypatch):
     for name in NEWS_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(market_context, "get_settings", lambda: Settings(_env_file=None))
+    monkeypatch.setattr(market_context, "_utcnow", lambda: FIXED_NOW)
+
+
+@pytest.fixture
+def single_us_feed(monkeypatch):
+    """task-007 시험은 시장당 피드 1개를 전제한다 — 해외 기본값(4개) 대신 CNBC 하나로 고정."""
+    monkeypatch.setenv("NEWS_US_RSS_URLS", US_RSS_URL)
 
 
 def _rss(*items: tuple[str, str, str | None]) -> str:
@@ -297,7 +310,7 @@ MIXED_RSS = _rss(
         ("overseas", US_RSS_URL, "news.us_market"),
     ],
 )
-def test_fetch_news_upserts_normalized_dates(client, admin_token, kb_capture,
+def test_fetch_news_upserts_normalized_dates(client, admin_token, kb_capture, single_us_feed,
                                              market, url, collection):
     with respx.mock(assert_all_called=True) as m:
         route = m.get(url).mock(return_value=httpx.Response(200, text=MIXED_RSS))
@@ -319,12 +332,15 @@ def test_fetch_news_upserts_normalized_dates(client, admin_token, kb_capture,
         "collection": collection,
         "source_url": url,
         "date_unparsed": 2,
+        "sources": [{"url": url, "items": 4, "fresh": 2}],
+        "fresh": 2,
     }
     assert len(kb_capture["upsert"]) == 1
     coll, items = kb_capture["upsert"][0]
     assert coll == collection
     dates = [it["metadata"].get("date") for it in items]
-    assert dates == ["2026-10-28T01:40:17+00:00", "2026-10-28T02:17:00+00:00", None, None]
+    # task-008: 피드 안에서 최신순(날짜 없는 항목은 뒤에 원래 순서대로)으로 뽑는다.
+    assert dates == ["2026-10-28T02:17:00+00:00", "2026-10-28T01:40:17+00:00", None, None]
     assert items[2]["metadata"]["pub_date_raw"] == "nonsense"
     assert all(it["metadata"]["market"] == market for it in items)
 
@@ -344,6 +360,8 @@ def test_fetch_news_empty_feed_has_date_unparsed_zero(client, admin_token, kb_ca
         "collection": "news.kr_market",
         "source_url": KR_RSS_URL,
         "date_unparsed": 0,
+        "sources": [{"url": KR_RSS_URL, "items": 0, "fresh": 0}],
+        "fresh": 0,
     }
     assert kb_capture["upsert"] == []
 
@@ -358,7 +376,7 @@ def test_fetch_news_empty_feed_has_date_unparsed_zero(client, admin_token, kb_ca
         ("   ", NEWS_FETCH_USER_AGENT_DEFAULT),
     ],
 )
-def test_fetch_news_user_agent_from_env(client, admin_token, kb_capture, monkeypatch,
+def test_fetch_news_user_agent_from_env(client, admin_token, kb_capture, monkeypatch, single_us_feed,
                                         market, url, env_value, expected):
     monkeypatch.setenv("NEWS_FETCH_USER_AGENT", env_value)
     with respx.mock(assert_all_called=True) as m:
@@ -374,7 +392,7 @@ def test_fetch_news_user_agent_from_env(client, admin_token, kb_capture, monkeyp
     assert not ua.startswith("python-httpx")
 
 
-def test_fetch_news_upstream_403_still_502(client, admin_token, kb_capture):
+def test_fetch_news_upstream_403_still_502(client, admin_token, kb_capture, single_us_feed):
     """원천이 403 을 주면 기존대로 502(동작 불변) — UA 로 막힌 경우 운영에서 보이는 모습."""
     with respx.mock(assert_all_called=True) as m:
         m.get(US_RSS_URL).mock(return_value=httpx.Response(403, text="Forbidden"))

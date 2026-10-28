@@ -1,14 +1,19 @@
 """Phase D: 시장 컨텍스트 요약 + 뉴스 RSS fetch/upsert 라우트.
 
 POST /v1/market-context  — API key 인증, KB 검색 → LLM 요약 → Redis 캐시(30분)
-POST /v1/news/fetch      — Admin token 인증, RSS fetch → KB upsert
+POST /v1/news/fetch      — Admin token 인증, RSS fetch(시장별 여러 피드) → KB upsert
 """
+import asyncio
+import hashlib
+import html
 import json
+import logging
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_tz
 from typing import Any, Literal, Optional
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -20,6 +25,7 @@ from ..config import get_settings
 from .deps import llm_read_timeout
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _get_prompt_module(market: str):
@@ -348,6 +354,164 @@ def _parse_rss(xml_text: str, market: str, limit: int) -> list[dict]:
     return result
 
 
+# ---------- 여러 피드 수집 (task-008) ----------
+
+# 응답 `fresh` 의 기준 — StockInvest T-106(뉴스 0건 감시)이 읽는다.
+NEWS_FRESH_WINDOW_HOURS = 72
+# 피드 하나당 벽시계 상한. httpx timeout 은 연산(연결·읽기)별이라 느리게 흘려보내는 서버나
+# 리다이렉트 여러 번이면 합계가 더 길어진다 — 호출자(앱)의 요청 제한 60초 안에 끝나게 묶는다.
+_FEED_TIMEOUT_SECONDS = 15.0
+# 리다이렉트는 설정한 URL 에서 시작하는 것만 따라간다(요청 본문으로 URL 을 받지 않음).
+_FEED_MAX_REDIRECTS = 3
+# 피드 하나에서 읽을 최대 항목 수(라운드로빈 전에). 비정상적으로 큰 피드의 메모리·CPU 상한.
+_FEED_ITEMS_MAX = 200
+
+_TITLE_PUNCT_RE = re.compile(r"[^\w\s]+")
+_SPACES_RE = re.compile(r"\s+")
+
+
+def _utcnow() -> datetime:
+    """`fresh` 계산용 현재 시각. 시험에서 고정하려고 함수로 둔다."""
+    return datetime.now(timezone.utc)
+
+
+class _FeedError(Exception):
+    """피드 하나의 실패. code 는 응답 `sources[].error` 에 그대로 실리는 짧은 분류어다
+    (URL·헤더·예외 원문을 싣지 않는다)."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _classify_fetch_error(exc: Exception) -> str:
+    if isinstance(exc, (httpx.TimeoutException, asyncio.TimeoutError)):
+        return "timeout"
+    if isinstance(exc, httpx.TooManyRedirects):
+        return "too_many_redirects"
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"http_{exc.response.status_code}"
+    if isinstance(exc, (httpx.InvalidURL, httpx.UnsupportedProtocol)):
+        return "invalid_url"
+    if isinstance(exc, httpx.HTTPError):
+        return "network_error"
+    return "error"
+
+
+async def _fetch_feed(http: httpx.AsyncClient, url: str, market: str) -> list[dict]:
+    try:
+        response = await asyncio.wait_for(http.get(url), timeout=_FEED_TIMEOUT_SECONDS)
+        response.raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL, asyncio.TimeoutError) as exc:
+        raise _FeedError(_classify_fetch_error(exc)) from exc
+    try:
+        return _parse_rss(response.text, market, _FEED_ITEMS_MAX)
+    except HTTPException as exc:  # _parse_rss 는 XML 오류를 502 HTTPException 으로 올린다
+        raise _FeedError("parse_error") from exc
+
+
+async def _fetch_feed_safe(
+    http: httpx.AsyncClient, url: str, market: str
+) -> tuple[list[dict], Optional[str], Optional[str]]:
+    """피드 하나를 받아 (항목, 오류 분류어|None, 예상 밖 예외의 타입 이름|None).
+    예외를 밖으로 내지 않아 gather 의 다른 피드가 취소되지 않는다.
+    CancelledError(BaseException)는 그대로 전파된다."""
+    try:
+        return await _fetch_feed(http, url, market), None, None
+    except _FeedError as exc:
+        return [], exc.code, None
+    except Exception as exc:  # 예상 밖 오류도 그 피드만 실패로 처리
+        return [], _classify_fetch_error(exc), type(exc).__name__
+
+
+def _feed_host(url: str) -> str:
+    """로그용 피드 식별자 — 호스트명만(쿼리·경로·사용자 정보·포트 제외)."""
+    try:
+        return urlsplit(url).hostname or "invalid"
+    except ValueError:
+        return "invalid"
+
+
+def _log_feed_health(market: str, url: str, items: int, fresh: int,
+                     error: Optional[str], exc_type: Optional[str]) -> None:
+    """피드 하나에 대해 요청당 최대 1줄. 호출자(앱)는 sources 를 읽지 않으므로 일부 피드의
+    실패·정지(200 인데 최근 기사 0건 — task-007 Dow Jones 유형)가 다른 피드에 가려지지 않게
+    게이트웨이 로그에 남긴다(task-008 Reviewer MEDIUM-1)."""
+    host = _feed_host(url)
+    if error is not None:
+        if exc_type:
+            logger.warning("news feed failed: market=%s host=%s code=%s exc=%s",
+                           market, host, error, exc_type)
+        else:
+            logger.warning("news feed failed: market=%s host=%s code=%s", market, host, error)
+    elif fresh == 0:
+        logger.warning("news feed stale: market=%s host=%s items=%d fresh_%dh=0",
+                       market, host, items, NEWS_FRESH_WINDOW_HOURS)
+
+
+def _normalize_title(title: str) -> str:
+    """중복 판정용 제목: HTML 엔티티 해제·소문자·구두점 제거·공백 정리. 퍼지 매칭은 하지 않는다."""
+    t = html.unescape(title or "").lower()
+    t = _TITLE_PUNCT_RE.sub(" ", t)
+    return _SPACES_RE.sub(" ", t).strip()
+
+
+def _newest_first(items: list[dict]) -> list[dict]:
+    """date(UTC ISO 고정 형식 → 문자열 비교 = 시간 비교) 최신순. date 없는 항목은
+    날짜 있는 항목 뒤에 원래 순서대로 둔다(안정 정렬)."""
+    dated = [it for it in items if it["metadata"].get("date")]
+    undated = [it for it in items if not it["metadata"].get("date")]
+    dated.sort(key=lambda it: it["metadata"]["date"], reverse=True)
+    return dated + undated
+
+
+def _merge_round_robin(per_feed: list[list[dict]], limit: int) -> list[dict]:
+    """피드별 최신순 목록을 설정 순서대로 한 건씩 돌아가며 뽑아 총 limit 건을 채운다.
+
+    한 피드가 바닥나면 남은 피드끼리 계속 돌아 그 몫을 채운다. 같은 텍스트(KB point ID 와
+    같은 sha256(text))이거나 정규화 제목이 같은 항목은 먼저 뽑힌 것만 남긴다.
+    """
+    queues = [list(reversed(_newest_first(items))) for items in per_feed]  # pop() = 다음 최신
+    seen_text: set[str] = set()
+    seen_title: set[str] = set()
+    selected: list[dict] = []
+    while len(selected) < limit and any(queues):
+        for q in queues:
+            while q:
+                item = q.pop()
+                text_key = hashlib.sha256(item["text"].encode("utf-8")).hexdigest()
+                title_key = _normalize_title(item["metadata"].get("title", ""))
+                if text_key in seen_text or (title_key and title_key in seen_title):
+                    continue
+                seen_text.add(text_key)
+                if title_key:
+                    seen_title.add(title_key)
+                selected.append(item)
+                break
+            if len(selected) >= limit:
+                break
+    return selected
+
+
+def _count_fresh(articles: list[dict], now: datetime) -> int:
+    cutoff = now - timedelta(hours=NEWS_FRESH_WINDOW_HOURS)
+    fresh = 0
+    for a in articles:
+        raw = a["metadata"].get("date")
+        if not raw:
+            continue
+        try:
+            dt = datetime.fromisoformat(raw)
+            if dt.tzinfo is None:
+                # 시간대 없는 ISO 는 UTC 로 본다 — _parse_iso_like 의 규칙과 같다.
+                dt = dt.replace(tzinfo=timezone.utc)
+            if dt >= cutoff:
+                fresh += 1
+        except (ValueError, TypeError):  # 형식 오류·문자열 아닌 값
+            continue
+    return fresh
+
+
 @router.post("/v1/news/fetch")
 async def fetch_news(
     req: NewsFetchRequest,
@@ -356,34 +520,56 @@ async def fetch_news(
     s = get_settings()
 
     if req.market == "domestic":
-        rss_url = s.news_kr_rss_url
         collection = "news.kr_market"
     else:
-        rss_url = s.news_us_rss_url
         collection = "news.us_market"
+    urls = s.news_rss_urls(req.market)
 
-    # RSS fetch — 라이브러리 기본 UA(python-httpx/…)는 일부 피드(CNBC)가 403 으로 막는다.
-    # follow_redirects 는 기존대로 끈 상태(3xx 처리는 task-008).
+    # 라이브러리 기본 UA(python-httpx/…)는 일부 피드(CNBC)가 403 으로 막는다(task-007).
+    # MarketWatch·Bloomberg 공개 주소는 301 → 리다이렉트를 상한 있게 따라간다(task-008).
     headers = {"User-Agent": s.news_fetch_user_agent, "Accept": _RSS_ACCEPT}
-    try:
-        async with httpx.AsyncClient(timeout=15.0, headers=headers) as http:
-            response = await http.get(rss_url)
-            response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"RSS fetch error: {exc}") from exc
+    async with httpx.AsyncClient(
+        timeout=_FEED_TIMEOUT_SECONDS,
+        headers=headers,
+        follow_redirects=True,
+        max_redirects=_FEED_MAX_REDIRECTS,
+    ) as http:
+        results = await asyncio.gather(*(_fetch_feed_safe(http, u, req.market) for u in urls))
 
-    articles = _parse_rss(response.text, req.market, req.limit)
+    now = _utcnow()
+    sources: list[dict[str, Any]] = []
+    for url, (items, error, exc_type) in zip(urls, results):
+        feed_fresh = _count_fresh(items, now)
+        entry: dict[str, Any] = {"url": url, "items": len(items), "fresh": feed_fresh}
+        if error is not None:
+            entry["error"] = error
+        sources.append(entry)
+        _log_feed_health(req.market, url, len(items), feed_fresh, error, exc_type)
+
+    errors = [err for _, err, _ in results if err is not None]
+    if not urls or len(errors) == len(urls):
+        summary = ", ".join(errors) if errors else "no feeds configured"
+        raise HTTPException(
+            status_code=502,
+            detail=f"RSS fetch error: all {len(urls)} feeds failed ({summary})",
+        )
+
+    articles = _merge_round_robin([items for items, _, _ in results], req.limit)
 
     # date 키 없이 저장되는 항목 수(발행일 없음·해석 불가). 이 항목들은 date 범위 검색에 안 걸린다.
     date_unparsed = sum(1 for a in articles if "date" not in a["metadata"])
+    fresh = _count_fresh(articles, now)
+    source_url = urls[0]
 
     if not articles:
         return {
             "upserted": 0,
             "skipped": 0,
             "collection": collection,
-            "source_url": rss_url,
+            "source_url": source_url,
             "date_unparsed": 0,
+            "sources": sources,
+            "fresh": 0,
         }
 
     # 컬렉션이 없으면 자동 생성
@@ -412,6 +598,8 @@ async def fetch_news(
         "upserted": upserted,
         "skipped": max(skipped, 0),
         "collection": collection,
-        "source_url": rss_url,
+        "source_url": source_url,
         "date_unparsed": date_unparsed,
+        "sources": sources,
+        "fresh": fresh,
     }

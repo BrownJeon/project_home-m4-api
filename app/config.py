@@ -5,6 +5,27 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # task-007: RSS fetch 용 서비스 식별 UA. 라이브러리 기본값(python-httpx/…)은 CNBC 가 403 으로 막는다.
 NEWS_FETCH_USER_AGENT_DEFAULT = "home-m4-api/1.0 (+rss-fetch)"
 
+# task-008: 시장별 RSS 피드 목록 기본값(쉼표 구분). 2026-10-28 앱과 같은 httpx 설정으로 4개 모두 200 확인.
+# Nasdaq Markets 는 이 클라이언트로 15초 ReadTimeout 이라 대체 1순위 Bloomberg Markets 로 교체했다.
+# MarketWatch·Bloomberg 는 공개 주소가 301 이라 최종 주소(https)를 직접 쓴다.
+NEWS_US_RSS_URLS_DEFAULT = ",".join([
+    "https://www.cnbc.com/id/100003114/device/rss/rss.html",  # CNBC Top News
+    "https://feeds.content.dowjones.io/public/rss/mw_topstories",  # MarketWatch Top Stories
+    "https://www.bloomberg.com/feeds/markets/news.rss",  # Bloomberg Markets
+    "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US",  # Yahoo ^GSPC
+])
+NEWS_KR_RSS_URLS_DEFAULT = "https://www.yna.co.kr/rss/economy.xml"  # 연합뉴스 경제
+
+
+def split_url_list(raw: str) -> list[str]:
+    """쉼표 구분 URL 문자열 → 공백 제거·빈 값 제외·중복 제거(첫 등장 순서 유지)."""
+    seen: dict[str, None] = {}
+    for part in (raw or "").split(","):
+        url = part.strip()
+        if url:
+            seen.setdefault(url, None)
+    return list(seen)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -136,10 +157,13 @@ class Settings(BaseSettings):
     # Phase D: 시장 컨텍스트 캐시 + 뉴스 fetch 설정
     market_context_cache_ttl: int = 1800  # Redis TTL (초), 기본 30분
     news_fetch_max_items: int = 20
-    news_kr_rss_url: str = "https://www.yna.co.kr/rss/economy.xml"
+    # task-008: 시장별 여러 피드(쉼표 구분). 실제로 쓸 목록은 news_rss_urls(market) 로만 얻는다.
+    # 복합 타입(list[str])은 pydantic-settings 가 환경변수를 JSON 으로 파싱하려 해 문자열로 둔다.
+    news_us_rss_urls: str = NEWS_US_RSS_URLS_DEFAULT
+    news_kr_rss_urls: str = NEWS_KR_RSS_URLS_DEFAULT
+    # deprecated(task-008) — 단일 URL 옛 변수. 환경에 명시돼 있고 새 변수가 없을 때만 그 값 하나를 쓴다.
     # task-007: 기존 Dow Jones RSSMarketsMain 은 2025-01-27 이후 갱신이 멈췄다(2026-10-28 실측).
-    # CNBC Top News — 항목 수가 많아(limit 20 충족) 3일 조회 창에 충분한 건수가 쌓인다.
-    # 환경변수 NEWS_US_RSS_URL 로 덮어쓸 수 있다(운영 .env 에 값이 있으면 이 기본값은 무시된다).
+    news_kr_rss_url: str = "https://www.yna.co.kr/rss/economy.xml"
     news_us_rss_url: str = "https://www.cnbc.com/id/100003114/device/rss/rss.html"
     # RSS 요청 User-Agent. 환경변수 NEWS_FETCH_USER_AGENT 로 덮어쓰기, 빈 값·공백이면 기본값.
     news_fetch_user_agent: str = NEWS_FETCH_USER_AGENT_DEFAULT
@@ -149,6 +173,30 @@ class Settings(BaseSettings):
     def _news_ua_blank_to_default(cls, v: str) -> str:
         v = (v or "").strip()
         return v or NEWS_FETCH_USER_AGENT_DEFAULT
+
+    def news_rss_urls(self, market: str) -> list[str]:
+        """market("domestic"|"overseas") 의 RSS URL 목록. 우선순위(task-008):
+
+        1. 새 변수(NEWS_*_RSS_URLS)에 URL 이 하나라도 있으면 그 목록
+        2. 옛 변수(NEWS_*_RSS_URL)가 환경·.env 에 **명시**돼 있고 비어 있지 않으면 그 값 하나
+           — 운영 설정을 새 기본 목록이 조용히 덮지 않게 한다
+        3. 새 변수 기본 목록
+
+        "명시" 판별은 model_fields_set(환경·.env·생성자 인자로 값이 들어온 필드)이다.
+        옛 필드의 코드 기본값(CNBC)은 명시로 치지 않는다 → 기본 목록을 가리지 않는다.
+        """
+        if market == "domestic":
+            new_field, old_field = "news_kr_rss_urls", "news_kr_rss_url"
+        else:
+            new_field, old_field = "news_us_rss_urls", "news_us_rss_url"
+        new_urls = split_url_list(getattr(self, new_field))
+        if new_field in self.model_fields_set and new_urls:
+            return new_urls
+        if old_field in self.model_fields_set:
+            old_urls = split_url_list(getattr(self, old_field))
+            if old_urls:
+                return old_urls[:1]
+        return split_url_list(type(self).model_fields[new_field].default)
 
 
 @lru_cache
