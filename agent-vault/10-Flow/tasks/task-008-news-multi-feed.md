@@ -146,7 +146,7 @@ updated: 2026-10-28
 - [10-28 13:28] 이번 변경에 의존성 변경 없음(`requirements.txt` diff 0줄) → task-007 때와 같이 배포 스크립트의 재시작·헬스체크·롤백 단계만 ssh 로 수행(롤백 기준 `f1a2931`). 결과 `>>> OK sha=47cc66d…`. 배포 스크립트 파일은 수정하지 않음.
 - [10-28 13:29] 사후 검증: `POST /v1/news/fetch` 해외 → 200, `upserted` 20, `fresh` 20, `date_unparsed` 0, `sources` 4개 전부 `error` 없음(www.cnbc.com items 30·fresh 30 / feeds.content.dowjones.io(MarketWatch 최종 주소) 10·10 / www.bloomberg.com 20·20 / feeds.finance.yahoo.com 20·20). 국내 → 200, `upserted` 20, `sources` 1개(www.yna.co.kr items 120). M4 `stderr.log` 의 `news feed` 경고 줄 0줄(정상일 때 무로그 확인).
 - 롤백: Mac `~/home-m4-api-run` 에서 `git reset --hard f1a2931` 후 같은 재시작 절차. 코드 되돌림은 `git revert 47cc66d` 푸시도 가능(단 푸시 배포는 pip 문제로 수동 재시작 필요).
-- [미해결·인프라] 배포 스크립트 pip 단계(`.venv/bin/pip` 깨짐)는 그대로. 푸시 배포가 매번 exit=126 으로 기록된다. 해결 후보: ① 스크립트의 pip 를 `.venv/bin/python3.14 -m pip` 로 변경(권고) ② Mac NFS 마운트 복구 ③ Mac 에서 venv 재생성. 사용자 결정 사항.
+- [인프라 — 10-28 13:58 수정] 배포 스크립트 pip 단계 고장(`.venv/bin/pip` shebang 의 Mac NFS 경로 없음) 해결: **사용자 지시**(원문) "M4 배포 스크립트 파일에 대하여 너가 직접 수정하고 푸시 및 배포 진행해줘" → `~/.local/webhook-deploy/deploy-home-m4-api.sh` 18번째 줄 `.venv/bin/pip install -q -r requirements.txt` 를 `.venv/bin/python3.14 -m pip install -q -r requirements.txt` 로 한 줄 변경(주석 2줄 추가). 사전 검증: Mac 에서 `python3.14 -m pip install --dry-run -r requirements.txt` 정상(pip 26.1.2, 설치 변경 없음), `bash -n` 통과. 원본 백업 `deploy-home-m4-api.sh.bak-20261028-pip`(롤백: 백업을 같은 이름으로 복원). 첫 번째 편집 시도(13:5x)는 권한 분류기가 거부해 우회하지 않고 보고했고, 사용자 지시 뒤 재시도로 적용됐다. 이 변경의 실배포 검증 결과는 아래 최종 요약에 기록한다.
 
 ## Leader 기록
 
@@ -156,6 +156,7 @@ updated: 2026-10-28
 
 - [10-28 13:5x] Reviewer 1라운드 PASS(중간 1: 부분 실패·정지가 조용함 → 같은 재순환에 반영 결정; 낮음 6 중 LOW-2·3·4 반영, LOW-1·5·6 수용) → Developer 2라운드(경고 로그 `news feed failed|stale`·`sources[].fresh`·TypeError 처리·시험 22건) → Reviewer 델타 재감사 **PASS**(중간 0, 신규 낮음 1·참고 3) → Codex C2 지적 0건. Leader 결정: **LOW-7(`_feed_host` 가공)·INFO-1(피드별/최상위 fresh 정의 차이 주석)은 수용, 코드 변경 없음**(관리자 설정에서만 오는 값·사람이 응답을 읽을 때의 오독 가능성 — 후속 후보로만 기록). 운영 M4 `.env` 의 `NEWS_` 변수 0줄(읽기 전용 grep) → 새 기본 4개가 그대로 적용된다.
 - [10-28 13:5x] **Mac(M4) Python 3.14 사전 확인**(Reviewer 가 3.10 에서만 돌린 점 보완, 운영 서비스·설정 무변경): 워크트리 `app/` 를 Mac `/tmp` 임시 폴더에 풀어 운영 venv(`python3.14`)로 `compileall` 통과, `Settings(_env_file=None)` 4가지 조합(없음 → 해외 4·국내 1 / 옛 변수만 → 그 1개 / 새 변수만 → 중복·공백 정리 / 둘 다 → 새 목록) 의도대로, `app.routes.market_context` 임포트 통과. 임시 폴더는 삭제했다.
+- [10-28 13:5x] **Bloomberg Markets 이용 약관 — 사용자 결정: 유지.** 사용자 발화(원문): "Bloomberg Markets 이용 약관 확인은 개인적으로 사용하고 외부에 재배포하는 것은 아니기에 '유지'하도록 해서 그대로 사용하도록 처리해줘". Leader 가 조사해 전달한 근거(약관은 도구로 읽은 요약 — 원문 대조는 사용자 몫): 약관 `bloomberg.com/notices/tos` 에 RSS 언급 없음, 자동 수집 도구(scraper/robot/bot/spider/data mining) 사전 서면 동의 없는 사용 금지, "데이터베이스 구축" 금지, 개인·비상업 이용 한정·재배포 금지; 피드 `<copyright>` "ALL RIGHTS RESERVED", robots.txt 는 피드 경로 비제한. 해석 위험(저장된 제목·요약이 "데이터베이스 구축"에 해당할 소지)은 사용자에게 고지했고 사용자가 개인 사용·비재배포를 이유로 유지를 결정했다. 교체가 필요해지면 M4 `.env` 의 `NEWS_US_RSS_URLS` 로 푸시 없이 변경(대안 CNBC Earnings).
 - [10-28 13:5x] 남은 후속 후보: ① StockInvest 가 `sources[].fresh`·`error` 를 읽어 피드별 정지를 알림으로(T-106 확장 후보) ② 피드별/최상위 `fresh` 정의 차이 주석 ③ `_feed_host` 문자 가공 ④ `/v1/market-context` 필터 없는 검색 ⑤ 배포 스크립트 pip 단계(아래 배포 항목).
 
 ## 최종 요약
