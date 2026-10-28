@@ -1,5 +1,9 @@
 from functools import lru_cache
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# task-007: RSS fetch 용 서비스 식별 UA. 라이브러리 기본값(python-httpx/…)은 CNBC 가 403 으로 막는다.
+NEWS_FETCH_USER_AGENT_DEFAULT = "home-m4-api/1.0 (+rss-fetch)"
 
 
 class Settings(BaseSettings):
@@ -133,7 +137,18 @@ class Settings(BaseSettings):
     market_context_cache_ttl: int = 1800  # Redis TTL (초), 기본 30분
     news_fetch_max_items: int = 20
     news_kr_rss_url: str = "https://www.yna.co.kr/rss/economy.xml"
-    news_us_rss_url: str = "https://feeds.a.dj.com/rss/RSSMarketsMain.xml"
+    # task-007: 기존 Dow Jones RSSMarketsMain 은 2025-01-27 이후 갱신이 멈췄다(2026-10-28 실측).
+    # CNBC Top News — 항목 수가 많아(limit 20 충족) 3일 조회 창에 충분한 건수가 쌓인다.
+    # 환경변수 NEWS_US_RSS_URL 로 덮어쓸 수 있다(운영 .env 에 값이 있으면 이 기본값은 무시된다).
+    news_us_rss_url: str = "https://www.cnbc.com/id/100003114/device/rss/rss.html"
+    # RSS 요청 User-Agent. 환경변수 NEWS_FETCH_USER_AGENT 로 덮어쓰기, 빈 값·공백이면 기본값.
+    news_fetch_user_agent: str = NEWS_FETCH_USER_AGENT_DEFAULT
+
+    @field_validator("news_fetch_user_agent")
+    @classmethod
+    def _news_ua_blank_to_default(cls, v: str) -> str:
+        v = (v or "").strip()
+        return v or NEWS_FETCH_USER_AGENT_DEFAULT
 
 
 @lru_cache

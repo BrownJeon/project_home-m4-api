@@ -6,8 +6,9 @@ POST /v1/news/fetch      — Admin token 인증, RSS fetch → KB upsert
 import json
 import re
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
-from typing import Any, Literal
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_tz
+from typing import Any, Literal, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -180,6 +181,135 @@ class NewsFetchRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
 
 
+_PUB_DATE_RAW_MAX = 64
+# 실제 발행일 문자열은 40자 안팎이다. 상한을 두지 않으면 괄호 주석 제거 정규식이
+# 닫히지 않은 '(' 가 많은 입력에서 O(n²) 로 이벤트 루프를 막는다(task-007 Reviewer LOW-2).
+_PUB_DATE_PARSE_MAX = 128
+
+_RSS_ACCEPT = "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
+
+# YYYY-MM-DD[(T| )HH:MM[:SS[.frac]][Z|±HH[:MM]]]
+_ISO_LIKE_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})"
+    r"(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?"
+    r"\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$",
+    re.IGNORECASE,
+)
+# RFC 822 시간대는 parsedate_tz 의 오프셋을 쓰지 않고 시간대 토큰에서 직접 계산한다.
+# parsedate_tz 는 원문 전체를 보고 "+09" 를 +0009(9분)로, 모르는 이름(KST)·시간대 없음을
+# 0 으로, 시각에 붙은 "+0900"·쉼표 뒤 시간대를 0 으로 읽어 조용히 틀린 값을 낸다(task-007).
+_RFC822_UTC_ZONES = {"GMT", "UT", "UTC", "Z"}
+# 시각 토큰(앞뒤 구두점 제거 후): HH:MM[:SS] 에 시간대가 붙을 수 있다(10:40:17+0900, 10:40:17GMT).
+_RFC822_TIME_RE = re.compile(r"^(\d{1,2}:\d{2}(?::\d{2})?)([+-]\d+|[A-Za-z]+)?$")
+_RFC822_ZONE_HHMM_RE = re.compile(r"^([+-])(\d{2})(\d{2})$")
+_RFC822_ZONE_HH_RE = re.compile(r"^([+-])(\d{2})$")
+_RFC822_ZONE_NAME_RE = re.compile(r"^[A-Za-z]+$")
+_TOKEN_PUNCT = ".,;"
+
+
+def _parse_iso_like(s: str) -> Optional[datetime]:
+    m = _ISO_LIKE_RE.match(s)
+    if not m:
+        return None
+    year, month, day, hh, mi, ss, zone = m.groups()
+    tz: timezone = timezone.utc
+    if zone and zone.upper() != "Z":
+        sign = -1 if zone[0] == "-" else 1
+        digits = zone[1:].replace(":", "")
+        tz = timezone(sign * timedelta(hours=int(digits[:2]), minutes=int(digits[2:4] or 0)))
+    return datetime(
+        int(year), int(month), int(day),
+        int(hh or 0), int(mi or 0), int(ss or 0),
+        tzinfo=tz,
+    )
+
+
+def _rfc822_zone_offset(zone: str) -> Optional[int]:
+    """시간대 토큰 → UTC 오프셋(초). RFC 822 밖의 표기·모르는 이름은 None."""
+    if m := _RFC822_ZONE_HHMM_RE.match(zone):
+        sign, hh, mm = m.groups()
+        if int(mm) >= 60:
+            return None
+        return (-1 if sign == "-" else 1) * (int(hh) * 3600 + int(mm) * 60)
+    if m := _RFC822_ZONE_HH_RE.match(zone):
+        return (-1 if m.group(1) == "-" else 1) * int(m.group(2)) * 3600
+    if _RFC822_ZONE_NAME_RE.match(zone):
+        if zone.upper() in _RFC822_UTC_ZONES:
+            return 0
+        # 이름 표는 parsedate_tz 의 것을 그대로 쓴다(EST·EDT 등). 0 이면 모르는 이름.
+        probe = parsedate_tz(f"01 Jan 2000 00:00:00 {zone}")
+        known = probe[9] if probe else None
+        return known or None
+    # "+09:00"·"GMT+0900"·"+900" 등
+    return None
+
+
+def _parse_rfc822(s: str) -> Optional[datetime]:
+    # 괄호 주석은 위치와 상관없이 건너뛴다.
+    stripped = re.sub(r"\([^)]*\)", " ", s)
+    had_comment = stripped != s
+    tokens = [t.strip(_TOKEN_PUNCT) for t in stripped.replace(",", " ").split()]
+    tokens = [t for t in tokens if t]
+
+    time_idx = None
+    time_m = None
+    for i, t in enumerate(tokens):
+        time_m = _RFC822_TIME_RE.match(t)
+        if time_m:
+            time_idx = i
+            break
+    if time_idx is None or time_m is None:
+        return None
+    time_part, attached_zone = time_m.groups()
+
+    rest = tokens[time_idx + 1:]
+    if attached_zone:
+        zone: Optional[str] = attached_zone
+    elif rest:
+        zone = rest.pop(0)
+    else:
+        zone = None
+
+    if zone is None:
+        # 시간대 없음 → UTC 간주. 단 "(KST)" 처럼 주석으로만 시간대를 적은 경우는
+        # 실제 시간대가 따로 있다는 뜻이라 UTC 로 보지 않는다.
+        if had_comment:
+            return None
+        offset = 0
+    else:
+        found = _rfc822_zone_offset(zone)
+        if found is None:
+            return None
+        offset = found
+
+    # 날짜·시각 필드만 parsedate_tz 에서 가져온다(시간대를 뺀 문자열로).
+    parsed = parsedate_tz(" ".join(tokens[:time_idx] + [time_part] + rest))
+    if parsed is None:
+        return None
+    return datetime(*parsed[:6], tzinfo=timezone(timedelta(seconds=offset)))
+
+
+def _normalize_pub_date(raw: Optional[str]) -> Optional[str]:
+    """RSS 발행일 → UTC ISO 8601(`2026-10-28T01:40:17+00:00`). 해석 불가·빈 값은 None.
+
+    KB 의 `date` 범위 필터(Qdrant DatetimeRange)는 ISO 형식만 비교한다 — RFC 822 원문을
+    그대로 넣으면 어떤 범위 검색에도 걸리지 않는다(task-007).
+    """
+    if not raw:
+        return None
+    s = raw.strip()
+    if not s or len(s) > _PUB_DATE_PARSE_MAX:
+        return None
+    try:
+        dt = _parse_iso_like(s) or _parse_rfc822(s)
+        if dt is None:
+            return None
+        return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+    except (ValueError, OverflowError, IndexError, TypeError):
+        # 존재하지 않는 날짜(2월 30일)·범위 밖 시각·오프셋, UTC 변환 시 연도 범위 초과 등
+        return None
+
+
 def _parse_rss(xml_text: str, market: str, limit: int) -> list[dict]:
     """RSS XML → KB upsert용 item 목록."""
     try:
@@ -203,15 +333,18 @@ def _parse_rss(xml_text: str, market: str, limit: int) -> list[dict]:
         if not text:
             continue
 
-        result.append({
-            "text": text,
-            "metadata": {
-                "date": pub_date,
-                "source": market,
-                "title": title,
-                "market": market,
-            },
-        })
+        metadata: dict[str, Any] = {
+            "source": market,
+            "title": title,
+            "market": market,
+        }
+        normalized = _normalize_pub_date(pub_date)
+        if normalized is not None:
+            metadata["date"] = normalized
+        if pub_date:
+            metadata["pub_date_raw"] = pub_date[:_PUB_DATE_RAW_MAX]
+
+        result.append({"text": text, "metadata": metadata})
     return result
 
 
@@ -229,9 +362,11 @@ async def fetch_news(
         rss_url = s.news_us_rss_url
         collection = "news.us_market"
 
-    # RSS fetch
+    # RSS fetch — 라이브러리 기본 UA(python-httpx/…)는 일부 피드(CNBC)가 403 으로 막는다.
+    # follow_redirects 는 기존대로 끈 상태(3xx 처리는 task-008).
+    headers = {"User-Agent": s.news_fetch_user_agent, "Accept": _RSS_ACCEPT}
     try:
-        async with httpx.AsyncClient(timeout=15.0) as http:
+        async with httpx.AsyncClient(timeout=15.0, headers=headers) as http:
             response = await http.get(rss_url)
             response.raise_for_status()
     except httpx.HTTPError as exc:
@@ -239,8 +374,17 @@ async def fetch_news(
 
     articles = _parse_rss(response.text, req.market, req.limit)
 
+    # date 키 없이 저장되는 항목 수(발행일 없음·해석 불가). 이 항목들은 date 범위 검색에 안 걸린다.
+    date_unparsed = sum(1 for a in articles if "date" not in a["metadata"])
+
     if not articles:
-        return {"upserted": 0, "skipped": 0, "collection": collection, "source_url": rss_url}
+        return {
+            "upserted": 0,
+            "skipped": 0,
+            "collection": collection,
+            "source_url": rss_url,
+            "date_unparsed": 0,
+        }
 
     # 컬렉션이 없으면 자동 생성
     meta = await kb.get_collection_meta(collection)
@@ -269,4 +413,5 @@ async def fetch_news(
         "skipped": max(skipped, 0),
         "collection": collection,
         "source_url": rss_url,
+        "date_unparsed": date_unparsed,
     }
