@@ -2,7 +2,7 @@
 task_id: task-008
 title: 뉴스 RSS 여러 피드 수집 + 응답에 최근 기사 수(fresh) 추가 (task-007 위에서 확장)
 status: done
-waiting: [배포 스크립트 pip 단계 해결(사용자 결정)]
+waiting: []
 roles_involved: [leader, judge, developer, reviewer, tester, codex, deployer]
 related_tasks: [task-007-news-kb-date-normalize-and-us-feed]
 base_ref: f1a2931
@@ -146,7 +146,7 @@ updated: 2026-10-28
 - [10-28 13:28] 이번 변경에 의존성 변경 없음(`requirements.txt` diff 0줄) → task-007 때와 같이 배포 스크립트의 재시작·헬스체크·롤백 단계만 ssh 로 수행(롤백 기준 `f1a2931`). 결과 `>>> OK sha=47cc66d…`. 배포 스크립트 파일은 수정하지 않음.
 - [10-28 13:29] 사후 검증: `POST /v1/news/fetch` 해외 → 200, `upserted` 20, `fresh` 20, `date_unparsed` 0, `sources` 4개 전부 `error` 없음(www.cnbc.com items 30·fresh 30 / feeds.content.dowjones.io(MarketWatch 최종 주소) 10·10 / www.bloomberg.com 20·20 / feeds.finance.yahoo.com 20·20). 국내 → 200, `upserted` 20, `sources` 1개(www.yna.co.kr items 120). M4 `stderr.log` 의 `news feed` 경고 줄 0줄(정상일 때 무로그 확인).
 - 롤백: Mac `~/home-m4-api-run` 에서 `git reset --hard f1a2931` 후 같은 재시작 절차. 코드 되돌림은 `git revert 47cc66d` 푸시도 가능(단 푸시 배포는 pip 문제로 수동 재시작 필요).
-- [인프라 — 10-28 13:58 수정] 배포 스크립트 pip 단계 고장(`.venv/bin/pip` shebang 의 Mac NFS 경로 없음) 해결: **사용자 지시**(원문) "M4 배포 스크립트 파일에 대하여 너가 직접 수정하고 푸시 및 배포 진행해줘" → `~/.local/webhook-deploy/deploy-home-m4-api.sh` 18번째 줄 `.venv/bin/pip install -q -r requirements.txt` 를 `.venv/bin/python3.14 -m pip install -q -r requirements.txt` 로 한 줄 변경(주석 2줄 추가). 사전 검증: Mac 에서 `python3.14 -m pip install --dry-run -r requirements.txt` 정상(pip 26.1.2, 설치 변경 없음), `bash -n` 통과. 원본 백업 `deploy-home-m4-api.sh.bak-20261028-pip`(롤백: 백업을 같은 이름으로 복원). 첫 번째 편집 시도(13:5x)는 권한 분류기가 거부해 우회하지 않고 보고했고, 사용자 지시 뒤 재시도로 적용됐다. 이 변경의 실배포 검증 결과는 아래 최종 요약에 기록한다.
+- [인프라 — 10-28 13:58 수정] 배포 스크립트 pip 단계 고장(`.venv/bin/pip` shebang 의 Mac NFS 경로 없음) 해결: **사용자 지시**(원문) "M4 배포 스크립트 파일에 대하여 너가 직접 수정하고 푸시 및 배포 진행해줘" → `~/.local/webhook-deploy/deploy-home-m4-api.sh` 18번째 줄 `.venv/bin/pip install -q -r requirements.txt` 를 `.venv/bin/python3.14 -m pip install -q -r requirements.txt` 로 한 줄 변경(주석 2줄 추가). 사전 검증: Mac 에서 `python3.14 -m pip install --dry-run -r requirements.txt` 정상(pip 26.1.2, 설치 변경 없음), `bash -n` 통과. 원본 백업 `deploy-home-m4-api.sh.bak-20261028-pip`(롤백: 백업을 같은 이름으로 복원). 첫 번째 편집 시도(13:5x)는 권한 분류기가 거부해 우회하지 않고 보고했고, 사용자 지시 뒤 재시도로 적용됐다. **실배포 검증(13:59 푸시 `47cc66d..3f3ae62`, 문서 전용 2커밋)**: 웹훅 자동배포가 `Install Python deps` 단계를 통과(pip 알림 줄만 출력)하고 락 → 재시작 → 헬스체크 → `>>> OK sha=3f3ae62…`, `END project_home-m4-api exit=0`(04:59:41 UTC, 푸시 후 약 40초). 서비스 새 프로세스(pid 21648) 기동, `/health` ok·`/health/deep` ollama·redis·qdrant 모두 true, Mac 클론 HEAD `3f3ae62`. 수동 재시작 없이 푸시만으로 배포가 끝까지 정상 종료된 첫 사례(task-007·008 푸시 2회는 exit=126).
 
 ## Leader 기록
 
@@ -163,10 +163,10 @@ updated: 2026-10-28
 
 **[task-008] 해외 뉴스 피드 4개 병렬 수집 — 운영 반영 완료**
 
-- 상태: 완료(운영 반영·검증됨). 후속: 배포 스크립트 pip 단계(사용자 결정).
+- 상태: 완료(운영 반영·검증됨). 배포 스크립트 pip 단계도 수정·검증 완료(13:59, 푸시만으로 exit=0).
 - 무엇이 바뀌었나: 뉴스 수집이 시장당 RSS 1개에서 여러 개 병렬로 확장됐다. 해외 4개(CNBC Top News·MarketWatch·Bloomberg Markets·Yahoo Finance ^GSPC — Nasdaq Markets 는 M4 에서도 15초 시간 초과가 실측돼 제외), 국내 연합뉴스 1개. 일부 피드 실패는 건너뛰고 전부 실패일 때만 502, 중복 기사 제거, 총 20건을 피드 간 균등하게 채운다. 응답에 피드별 상태(`sources`)와 최근 72시간 기사 수(`fresh`)가 추가됐고(기존 키 불변), 피드가 실패하거나 멈추면 M4 로그에 경고 한 줄이 남는다.
 - 배포: 커밋 `47cc66d`, 13:27 푸시, 자동배포는 pip 단계에서 실패(exit=126)해 재시작·헬스체크만 직접 수행, 13:28 반영.
 - AI 가 검증한 것: Reviewer 2라운드 PASS(중간 1건·낮음 일부 반영), Codex C2 지적 0건, Tester PASS(590 통과 4회 반복, 계약 스모크 57건), Mac Python 3.14 컴파일·설정·임포트, 배포 후 실호출 — 해외 4개 피드 모두 정상.
 - 👉 사용자가 확인할 것: Bloomberg Markets 이용 약관(개인용 공개 RSS 범위, 확인은 사용자 몫 — 대안 CNBC Earnings). 내일 06:00 StockInvest 수집 뒤 앱 로그에서 해외·국내 모두 `upserted` 양수.
-- 👉 사용자가 결정할 것: 배포 스크립트 pip 단계(권고: `python -m pip` 한 줄 변경).
+- 👉 사용자가 결정할 것: 없음(Bloomberg 이용 약관은 사용자가 "유지"로 결정, 배포 스크립트는 사용자 지시로 수정·검증). 참고: `~/.local/webhook-deploy/deploy-home-m4-api.sh` 가 한 줄 바뀌었고 백업 `…bak-20261028-pip` 가 있다.
 - 이슈·위험: 정지 판정은 "72시간 안 0건" 기준이라 연휴처럼 기사가 드문 날 경고가 날 수 있다(M4 로그에만 남고 앱 알림으로는 이어지지 않음 — StockInvest 가 `sources[].fresh` 를 읽게 하는 것은 후속 후보).
