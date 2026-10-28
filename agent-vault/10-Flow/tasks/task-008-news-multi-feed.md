@@ -1,8 +1,8 @@
 ---
 task_id: task-008
 title: 뉴스 RSS 여러 피드 수집 + 응답에 최근 기사 수(fresh) 추가 (task-007 위에서 확장)
-status: awaiting-deploy
-waiting: [사용자 M4 푸시 승인, 배포 스크립트 pip 단계 해결]
+status: done
+waiting: [배포 스크립트 pip 단계 해결(사용자 결정)]
 roles_involved: [leader, judge, developer, reviewer, tester, codex, deployer]
 related_tasks: [task-007-news-kb-date-normalize-and-us-feed]
 base_ref: f1a2931
@@ -139,6 +139,15 @@ updated: 2026-10-28
 
 ## Deployer 기록
 
+(Deployer 역할 에이전트를 따로 부르지 않고 Leader 겸임. 값·토큰은 기록하지 않는다.)
+
+- [10-28 13:27] 푸시 `f1a2931..47cc66d`(task-008 코드 `47cc66d` + task-007 문서 `1d11357`). **사용자 지시**(원문): "커밋 및 푸시해서 배포작업 진행해줘" — M4 푸시 승인으로 해석(직전 보고에서 task-008 푸시 승인 여부를 따로 물었고, 이 지시가 그 답).
+- [10-28 13:28] 웹훅 자동배포 **exit=126**: task-007 때와 같은 지점(`Install Python deps` — Mac 에 NFS 마운트가 없어 `.venv/bin/pip` shebang 의 인터프리터 경로가 없음). 클론은 `47cc66d` 로 갱신됐고 서비스는 `f1a2931` 코드로 계속 응답.
+- [10-28 13:28] 이번 변경에 의존성 변경 없음(`requirements.txt` diff 0줄) → task-007 때와 같이 배포 스크립트의 재시작·헬스체크·롤백 단계만 ssh 로 수행(롤백 기준 `f1a2931`). 결과 `>>> OK sha=47cc66d…`. 배포 스크립트 파일은 수정하지 않음.
+- [10-28 13:29] 사후 검증: `POST /v1/news/fetch` 해외 → 200, `upserted` 20, `fresh` 20, `date_unparsed` 0, `sources` 4개 전부 `error` 없음(www.cnbc.com items 30·fresh 30 / feeds.content.dowjones.io(MarketWatch 최종 주소) 10·10 / www.bloomberg.com 20·20 / feeds.finance.yahoo.com 20·20). 국내 → 200, `upserted` 20, `sources` 1개(www.yna.co.kr items 120). M4 `stderr.log` 의 `news feed` 경고 줄 0줄(정상일 때 무로그 확인).
+- 롤백: Mac `~/home-m4-api-run` 에서 `git reset --hard f1a2931` 후 같은 재시작 절차. 코드 되돌림은 `git revert 47cc66d` 푸시도 가능(단 푸시 배포는 pip 문제로 수동 재시작 필요).
+- [미해결·인프라] 배포 스크립트 pip 단계(`.venv/bin/pip` 깨짐)는 그대로. 푸시 배포가 매번 exit=126 으로 기록된다. 해결 후보: ① 스크립트의 pip 를 `.venv/bin/python3.14 -m pip` 로 변경(권고) ② Mac NFS 마운트 복구 ③ Mac 에서 venv 재생성. 사용자 결정 사항.
+
 ## Leader 기록
 
 - [10-28 12:0x] 접수(사용자 질문). task-007 푸시 후 착수.
@@ -150,3 +159,13 @@ updated: 2026-10-28
 - [10-28 13:5x] 남은 후속 후보: ① StockInvest 가 `sources[].fresh`·`error` 를 읽어 피드별 정지를 알림으로(T-106 확장 후보) ② 피드별/최상위 `fresh` 정의 차이 주석 ③ `_feed_host` 문자 가공 ④ `/v1/market-context` 필터 없는 검색 ⑤ 배포 스크립트 pip 단계(아래 배포 항목).
 
 ## 최종 요약
+
+**[task-008] 해외 뉴스 피드 4개 병렬 수집 — 운영 반영 완료**
+
+- 상태: 완료(운영 반영·검증됨). 후속: 배포 스크립트 pip 단계(사용자 결정).
+- 무엇이 바뀌었나: 뉴스 수집이 시장당 RSS 1개에서 여러 개 병렬로 확장됐다. 해외 4개(CNBC Top News·MarketWatch·Bloomberg Markets·Yahoo Finance ^GSPC — Nasdaq Markets 는 M4 에서도 15초 시간 초과가 실측돼 제외), 국내 연합뉴스 1개. 일부 피드 실패는 건너뛰고 전부 실패일 때만 502, 중복 기사 제거, 총 20건을 피드 간 균등하게 채운다. 응답에 피드별 상태(`sources`)와 최근 72시간 기사 수(`fresh`)가 추가됐고(기존 키 불변), 피드가 실패하거나 멈추면 M4 로그에 경고 한 줄이 남는다.
+- 배포: 커밋 `47cc66d`, 13:27 푸시, 자동배포는 pip 단계에서 실패(exit=126)해 재시작·헬스체크만 직접 수행, 13:28 반영.
+- AI 가 검증한 것: Reviewer 2라운드 PASS(중간 1건·낮음 일부 반영), Codex C2 지적 0건, Tester PASS(590 통과 4회 반복, 계약 스모크 57건), Mac Python 3.14 컴파일·설정·임포트, 배포 후 실호출 — 해외 4개 피드 모두 정상.
+- 👉 사용자가 확인할 것: Bloomberg Markets 이용 약관(개인용 공개 RSS 범위, 확인은 사용자 몫 — 대안 CNBC Earnings). 내일 06:00 StockInvest 수집 뒤 앱 로그에서 해외·국내 모두 `upserted` 양수.
+- 👉 사용자가 결정할 것: 배포 스크립트 pip 단계(권고: `python -m pip` 한 줄 변경).
+- 이슈·위험: 정지 판정은 "72시간 안 0건" 기준이라 연휴처럼 기사가 드문 날 경고가 날 수 있다(M4 로그에만 남고 앱 알림으로는 이어지지 않음 — StockInvest 가 `sources[].fresh` 를 읽게 하는 것은 후속 후보).
