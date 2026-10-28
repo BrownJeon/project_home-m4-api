@@ -185,9 +185,18 @@ async def get_market_context(
 class NewsFetchRequest(BaseModel):
     market: Literal["domestic", "overseas"]
     limit: int = Field(default=20, ge=1, le=100)
+    # peek: 피드 수신·병합까지만 하고 KB(컬렉션·임베딩·upsert)는 건드리지 않는다(task-009).
+    mode: Literal["ingest", "peek"] = "ingest"
 
 
 _PUB_DATE_RAW_MAX = 64
+# task-009: 기사 메타 상한. 넘거나 제어문자가 섞이면 저장·반환하지 않는다(None).
+_LINK_MAX = 512
+_GUID_MAX = 300
+_ITEM_TITLE_MAX = 400
+_LINK_SCHEMES = {"http", "https"}
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+_WHITESPACE_RE = re.compile(r"\s")
 # 실제 발행일 문자열은 40자 안팎이다. 상한을 두지 않으면 괄호 주석 제거 정규식이
 # 닫히지 않은 '(' 가 많은 입력에서 O(n²) 로 이벤트 루프를 막는다(task-007 Reviewer LOW-2).
 _PUB_DATE_PARSE_MAX = 128
@@ -316,20 +325,47 @@ def _normalize_pub_date(raw: Optional[str]) -> Optional[str]:
         return None
 
 
-def _parse_rss(xml_text: str, market: str, limit: int) -> list[dict]:
+def _clean_text_field(raw: Optional[str], max_len: int) -> Optional[str]:
+    """앞뒤 공백 제거. 빈 값·상한 초과·제어문자 포함은 None(자르지 않고 버린다)."""
+    if raw is None:
+        return None
+    s = raw.strip()
+    if not s or len(s) > max_len or _CONTROL_CHAR_RE.search(s):
+        return None
+    return s
+
+
+def _clean_link(raw: Optional[str]) -> Optional[str]:
+    """기사 링크 정제 — http/https 절대 URL 만. 링크로 요청을 보내지 않는다(저장·반환 전용)."""
+    s = _clean_text_field(raw, _LINK_MAX)
+    if s is None or _WHITESPACE_RE.search(s):  # 앞뒤 strip 뒤에도 공백이 남으면 무효
+        return None
+    try:
+        parts = urlsplit(s)
+        host = parts.hostname
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in _LINK_SCHEMES or not host:
+        return None
+    return s
+
+
+def _parse_rss(xml_text: str, market: str, limit: int,
+               feed_host: Optional[str] = None) -> list[dict]:
     """RSS XML → KB upsert용 item 목록."""
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError as exc:
         raise HTTPException(status_code=502, detail=f"RSS parse error: {exc}") from exc
 
-    ns: dict[str, str] = {}
     items = root.findall(".//item")
     result = []
     for item in items[:limit]:
         title_el = item.find("title")
         desc_el = item.find("description")
         date_el = item.find("pubDate")
+        link_el = item.find("link")
+        guid_el = item.find("guid")
 
         title = (title_el.text or "").strip() if title_el is not None else ""
         description = (desc_el.text or "").strip() if desc_el is not None else ""
@@ -350,8 +386,37 @@ def _parse_rss(xml_text: str, market: str, limit: int) -> list[dict]:
         if pub_date:
             metadata["pub_date_raw"] = pub_date[:_PUB_DATE_RAW_MAX]
 
+        # task-009 출처 메타(가산). 값이 있을 때만 키를 둔다 — 포인트 ID(본문 해시)는 그대로.
+        link = _clean_link(link_el.text) if link_el is not None else None
+        # RSS 2.0: isPermaLink 속성이 없으면 permalink 로 본다. 대체값도 _clean_link 를 거치므로
+        # 'tag:…' 같은 비 URL guid 는 탈락한다.
+        if link is None and guid_el is not None \
+                and (guid_el.get("isPermaLink") or "").strip().lower() != "false":
+            link = _clean_link(guid_el.text)
+        guid = _clean_text_field(guid_el.text, _GUID_MAX) if guid_el is not None else None
+        if link is not None:
+            metadata["source_url"] = link
+        if guid is not None:
+            metadata["guid"] = guid
+        if feed_host:
+            metadata["feed_host"] = feed_host
+
         result.append({"text": text, "metadata": metadata})
     return result
+
+
+def _article_item(article: dict) -> dict[str, Any]:
+    """응답 `items` 의 기사 한 건. 없는 값은 null."""
+    meta = article["metadata"]
+    title = meta.get("title") or None
+    return {
+        "guid": meta.get("guid"),
+        "link": meta.get("source_url"),
+        "title": title[:_ITEM_TITLE_MAX] if title else None,
+        "published_at": meta.get("date"),
+        "pub_date_raw": meta.get("pub_date_raw"),
+        "feed_host": meta.get("feed_host"),
+    }
 
 
 # ---------- 여러 피드 수집 (task-008) ----------
@@ -405,7 +470,7 @@ async def _fetch_feed(http: httpx.AsyncClient, url: str, market: str) -> list[di
     except (httpx.HTTPError, httpx.InvalidURL, asyncio.TimeoutError) as exc:
         raise _FeedError(_classify_fetch_error(exc)) from exc
     try:
-        return _parse_rss(response.text, market, _FEED_ITEMS_MAX)
+        return _parse_rss(response.text, market, _FEED_ITEMS_MAX, feed_host=_feed_host(url))
     except HTTPException as exc:  # _parse_rss 는 XML 오류를 502 HTTPException 으로 올린다
         raise _FeedError("parse_error") from exc
 
@@ -560,16 +625,21 @@ async def fetch_news(
     date_unparsed = sum(1 for a in articles if "date" not in a["metadata"])
     fresh = _count_fresh(articles, now)
     source_url = urls[0]
+    items = [_article_item(a) for a in articles]
 
-    if not articles:
+    # peek 은 KB 를 조회·생성·임베딩·upsert 하지 않는다. 호출자는 upserted:0 을 수집 실패로
+    # 읽지 않아야 한다(StockInvest T-106 감시 채널에 넘기지 않음).
+    if not articles or req.mode == "peek":
         return {
             "upserted": 0,
             "skipped": 0,
             "collection": collection,
             "source_url": source_url,
-            "date_unparsed": 0,
+            "date_unparsed": date_unparsed,
             "sources": sources,
-            "fresh": 0,
+            "fresh": fresh,
+            "mode": req.mode,
+            "items": items,
         }
 
     # 컬렉션이 없으면 자동 생성
@@ -602,4 +672,6 @@ async def fetch_news(
         "date_unparsed": date_unparsed,
         "sources": sources,
         "fresh": fresh,
+        "mode": req.mode,
+        "items": items,
     }

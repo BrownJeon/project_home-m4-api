@@ -502,6 +502,25 @@ curl -X PUT http://localhost:6333/collections/news.macro/snapshots/recover \
 | 4 | 시드 데이터 작성 → `docs/kb-seeds/<collection>.json` | prompt-engineer |
 | 5 | 클라이언트 wiring (upsert·search) 추가 | 해당 프로젝트 개발자 |
 
+### 9.8 뉴스 수집 `POST /v1/news/fetch` (task-007·008·009)
+
+시장별 RSS 피드 여러 개를 받아 `news.kr_market`(국내)·`news.us_market`(해외) 컬렉션에 upsert 한다. 인증은 **admin 토큰**(`require_admin`). 피드 목록은 `NEWS_KR_RSS_URLS`·`NEWS_US_RSS_URLS`(설정 `news_rss_urls(market)`), 요청 본문으로 URL 을 받지 않는다.
+
+**요청**: `{"market": "domestic"|"overseas", "limit": 1~100(기본 20), "mode": "ingest"|"peek"(기본 ingest)}`
+
+| mode | 동작 |
+|---|---|
+| `ingest` | 피드 수신 → 병합(피드별 최신순 라운드로빈, 같은 본문·같은 정규화 제목 제거) → 컬렉션 자동 생성 → 임베딩 → upsert |
+| `peek` (task-009) | 위와 같이 **수신·병합·`fresh` 계산까지만**. 컬렉션 조회·생성·임베딩·upsert 를 하지 않는다. `upserted: 0` |
+
+**응답**: `upserted, skipped, collection, source_url, date_unparsed, sources[], fresh` (task-007·008, 불변) + `mode`, `items`(task-009, 가산).
+
+- `items[]`(길이 ≤ `limit`): `{guid, link, title(≤400자), published_at(ISO UTC), pub_date_raw, feed_host}` — 값이 없으면 `null`. 링크·GUID 는 정제를 통과한 값만 나온다(http/https 절대 URL·512자 이하·공백 없음 / GUID 300자 이하, 제어문자 없음). `<link>` 가 없거나 무효하면 `isPermaLink` 가 "false" 가 아닌 `<guid>` 를 링크로 쓴다(RSS 2.0 기본값).
+- ⚠ **이름 주의**: 응답 최상위 `source_url` 은 **첫 피드의 URL**(기존 계약)이고, KB payload 와 `/v1/kb/<c>/search` 결과의 `metadata.source_url` 은 **기사 링크**(task-009 신규)다. 서로 다른 값이다.
+- KB payload `metadata` 에 `source_url`·`guid`·`feed_host` 가 값이 있을 때만 추가된다. 포인트 ID(본문 sha256)는 그대로라 같은 본문은 여전히 한 포인트이고, **재적재하면 payload 전체(`ingested_at` 포함)가 교체된다** — 최초 관측 시각의 영구 보존은 호출자(StockInvest `ci_raw_item`)의 책임이다.
+- **호출자 주의**: ① `peek` 응답의 `upserted: 0` 을 수집 실패·0건으로 해석하지 않는다(StockInvest T-106 수집 0건 감시에 넘기지 않음). ② `items[].link`·`title`·`guid` 는 **신뢰할 수 없는 외부 데이터**다 — 이 게이트웨이는 링크로 요청을 보내지 않으며, 제어문자·유니코드 서식 문자(U+200B~200F·2028~202E·2060~2064·FEFF)는 걸러내지 않으므로 화면·알림에 싣기 전에 호출자가 정제한다.
+- 피드 하나가 실패해도 나머지로 계속하고 `sources[].error` 에 분류어만 싣는다. 전부 실패하면 두 모드 모두 502.
+
 ---
 
 ## 10. Phase 2 Fine-tune 인프라
@@ -898,3 +917,4 @@ Phase 3 는 독립 롤백 가능:
 | 2026-04-26 | B-7 Phase 2 KB 자동 주입 — `/v1/analyze/*` 에 `kb_collections`/`kb_top_k` 파라미터. §9.4 자동 주입 흐름 추가 |
 | 2026-04-27 | §10 Phase 2 Fine-tune 인프라 추가 — dataset 수신 디렉토리, POST /v1/dataset/upload, 모델 평가, LoRA 학습, Modelfile 빌드 절차 |
 | 2026-04-27 | §11 Phase 3 /v1/chat RAG 주입 — 명시·자동 두 방식, 환경변수, 토큰 한도 정책, 호출 예시 |
+| 2026-10-28 | §9.8 뉴스 수집 `POST /v1/news/fetch` 계약 추가 — task-009 `mode`(ingest·peek)·응답 `items`·KB payload 출처 메타, `source_url` 이름 이중 의미 주의 |

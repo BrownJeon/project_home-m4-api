@@ -370,6 +370,7 @@ def test_empty_plus_failed_feed_is_200_with_keys(client, admin_token, kb_capture
         "upserted": 0, "skipped": 0, "collection": "news.us_market", "source_url": A,
         "date_unparsed": 0, "fresh": 0,
         "sources": [{"url": A, "items": 0, "fresh": 0}, {"url": B, "items": 0, "fresh": 0, "error": "http_404"}],
+        "mode": "ingest", "items": [],
     }
     assert kb_capture["upsert"] == []
 

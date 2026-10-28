@@ -326,6 +326,7 @@ def test_fetch_news_upserts_normalized_dates(client, admin_token, kb_capture, si
     assert sent.headers["user-agent"] == NEWS_FETCH_USER_AGENT_DEFAULT
     assert sent.headers["accept"] == RSS_ACCEPT
     body = r.json()
+    feed_host = "www.yna.co.kr" if market == "domestic" else "www.cnbc.com"
     assert body == {
         "upserted": 4,
         "skipped": 0,
@@ -334,6 +335,20 @@ def test_fetch_news_upserts_normalized_dates(client, admin_token, kb_capture, si
         "date_unparsed": 2,
         "sources": [{"url": url, "items": 4, "fresh": 2}],
         "fresh": 2,
+        # task-009: 기사 메타 items(링크·guid 없는 MIXED_RSS 라 link·guid 는 null) + mode
+        "mode": "ingest",
+        "items": [
+            {"guid": None, "link": None, "title": "기사2",
+             "published_at": "2026-10-28T02:17:00+00:00",
+             "pub_date_raw": "Wed, 28 Oct 2026 02:17 GMT", "feed_host": feed_host},
+            {"guid": None, "link": None, "title": "기사1",
+             "published_at": "2026-10-28T01:40:17+00:00",
+             "pub_date_raw": "Wed, 28 Oct 2026 10:40:17 +0900", "feed_host": feed_host},
+            {"guid": None, "link": None, "title": "기사3",
+             "published_at": None, "pub_date_raw": "nonsense", "feed_host": feed_host},
+            {"guid": None, "link": None, "title": "기사4",
+             "published_at": None, "pub_date_raw": None, "feed_host": feed_host},
+        ],
     }
     assert len(kb_capture["upsert"]) == 1
     coll, items = kb_capture["upsert"][0]
@@ -362,6 +377,8 @@ def test_fetch_news_empty_feed_has_date_unparsed_zero(client, admin_token, kb_ca
         "date_unparsed": 0,
         "sources": [{"url": KR_RSS_URL, "items": 0, "fresh": 0}],
         "fresh": 0,
+        "mode": "ingest",
+        "items": [],
     }
     assert kb_capture["upsert"] == []
 
