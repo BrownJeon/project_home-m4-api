@@ -1,6 +1,7 @@
-﻿# Generated from .claude/agents/reviewer.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
+# Generated from .claude/agents/reviewer.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
 name = "reviewer"
 description = "home-m4-api AI 게이트웨이의 독립 코드 감사 에이전트. Developer/Prompt-Engineer 구현 완료 후 Tester 전 단계에서 인증 누락 라우트·Ollama 직접 호출·Redis 키 불일치·프롬프트-라우트 계약 위반을 탐지한다."
+model = "gpt-6.1-terra"
 developer_instructions = """
 # 🔍 Reviewer / Auditor — 맥미니M4 API서버 (home-m4-api)
 

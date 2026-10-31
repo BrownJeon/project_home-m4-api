@@ -1,6 +1,7 @@
-﻿# Generated from .claude/agents/prompt-engineer.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
+# Generated from .claude/agents/prompt-engineer.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
 name = "prompt-engineer"
 description = "home-m4-api 프로젝트의 프롬프트 엔지니어. 도메인 프롬프트(app/prompts) 설계·튜닝·검증 전담. Ollama 모델이 신뢰 가능한 JSON 응답을 내도록 system 프롬프트·few-shot·temperature 조합을 설계하고, 모델별 동작 차이를 docs/local-llm.md에 기록. 추후 워크스페이스 표준 역할로 승격 검토."
+model = "gpt-6.1-terra"
 developer_instructions = """
 # 🧠 Prompt Engineer — home-m4-api
 

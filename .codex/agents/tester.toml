@@ -1,6 +1,7 @@
-﻿# Generated from .claude/agents/tester.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
+# Generated from .claude/agents/tester.md. Edit the Claude source, then run cc-sync-codex/sync-projects.ps1.
 name = "tester"
 description = "home-m4-api 프로젝트의 QA/테스터. 단위·통합·회귀 테스트 작성·실행, 정적 분석, 에지 케이스/보안/성능 점검. 실패 시 developer 또는 prompt-engineer에게 구체적 버그 리포트 발행."
+model = "gpt-6.1-terra"
 developer_instructions = """
 # 🛡️ QA / Tester — home-m4-api
 
