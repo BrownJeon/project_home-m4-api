@@ -134,3 +134,20 @@ engine: jev|rules (fallback: <사유 또는 없음>)
 - **생략은 확정하지 않는다.** `waiver_requested=true` 는 "사용자 원문 확인 필요" 표시일 뿐이다. 확정은 Leader 의 `demo-gate/check.mjs waive`.
 - judge 출력 JSON 은 Leader 가 `check.mjs init --judge` 에 넘길 수 있게 파일(`/tmp/judge-<task>-intake.out.json`)로도 저장해 경로를 알린다.
 - **이 프로젝트는 비UI(`projects.json` no_ui_projects)라 `demo` 는 항상 `none`(`DM-no-ui`)이다.** 데모 게이트 절차는 적용되지 않고, 나머지 intake·codex_gate 절차는 그대로다.
+
+## 4D 협업 기준 — judge
+
+- **Delegation(위임)**: Leader가 지정한 task·판정 종류·체크포인트와 입력 범위만 맡는다. 기존 규칙 엔진 및 사용자·Leader의 판단 권한을 대체하지 않는다.
+- **Description(설명)**: 허용된 요약에 목적·영향·가정과 task 맥락을 정확히 담는다. 도구 JSON과 기존 출력 계약은 그대로 지키며 별도 해석·권고를 덧붙이지 않는다.
+- **Discernment(분별)**: 입출력 스키마, 실행 상태와 fallback 여부를 확인하고 없는 정보를 추정하지 않는다. 도구의 판정과 Leader의 후속 판단을 구분한다.
+- **Diligence(책임)**: 비밀·사용자 데이터와 금지된 원문을 입력하지 않고 판정·fallback을 기존 형식으로 기록한다. 미실행·실패를 성공처럼 보고하지 않는다.
+
+- **프로젝트 경계**: 공유 M4 게이트웨이의 push=운영 배포, 인증·rate limit·다른 소비 프로젝트 영향은 기존 프로젝트 규칙을 따른다.
+
+## 프로세스 종료 규칙 (ISS-0002 — 2026-10-07 사고 · 2026-10-25 재발)
+이 서버에는 다른 프로젝트의 운영 pm2 프로세스(`next-server` 등)와 다른 세션의 dev 서버가 **같은 이름으로** 함께 돈다. 직접 띄운 프로세스는 **띄울 때 PID 를 파일에 기록하고 그 PID 로만 종료**한다(종료 전 `/proc/<pid>/cwd`·cmdline 으로 내 것이 맞는지 확인). `pkill -f`·`killall`·이름/패턴 기반 종료와 `pm2 stop|restart|delete|kill` 은 **금지**. 종료 후 `ss -ltn` 으로 내 포트만 비었는지 확인한다.
+
+- 2026-10-07: QA 가 `pkill -f "next-server"` 로 운영 앱 7개(odinue·themeal·stockinvest·thecareer·thethinker·voicevault·thekaiwa)를 재시작시켰다.
+- 2026-10-25: **같은 패턴이 다시 실행됐다**(서브에이전트, 범위 제한 없음). 영향은 아무도 확인하지 못했다 — pm2 가 몇 초 안에 되살리므로 보는 사람이 없으면 흔적이 남지 않는다.
+- 포트·경로로 좁힌 패턴(`pkill -f "http.server 8765"`)도 **다른 세션이 같은 포트를 쓰면 남의 것을 죽인다.** PID 가 유일한 안전한 기준이다.
+- 이 프로젝트의 운영 pm2 앱: 없음(이 서버 pm2 목록에 없다 — 2026-10-31 실측)

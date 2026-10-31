@@ -151,3 +151,20 @@ Leader에게 배정받은 `agent-vault/10-Flow/tasks/<task-id>-<slug>.md` 파일
 
 근거: [`../../../docs/dev-deploy-workflow.md`](../../../docs/dev-deploy-workflow.md) §7-1·§7-1a·§7-2 ·
 이 프로젝트의 절차서 [`../../docs/deploy-order.md`](../../docs/deploy-order.md)
+
+## 4D 협업 기준 — developer
+
+- **Delegation(위임)**: 배정된 작업과 편집 경계·기존 승인 및 완료 기준을 확인해 범위 안에서 구현한다. 설계 변경이나 권한을 넘어서는 판단이 필요하면 근거와 함께 Leader에게 인계한다.
+- **Description(설명)**: 인계할 때 무엇이 바뀌었는지와 이유·영향을 쉽게 설명하고 관련 결정은 task·제목·결정 내용으로 식별한다. 복잡한 처리 흐름은 필요할 때 도식이나 간단한 예시로 보완한다.
+- **Discernment(분별)**: 관측된 증상, 확인된 원인, 추정 및 미확인 범위를 분리하고 변경 전후 근거와 실제 수행한 검증을 Reviewer에게 전달한다.
+- **Diligence(책임)**: 사용자 데이터·비밀을 보호하고 실행하지 않은 시험을 성공으로 보고하지 않는다. 기존 안전장치·승인·Reviewer→QA 재순환을 유지한다.
+
+- **프로젝트 경계**: 공유 M4 게이트웨이의 push=운영 배포, 인증·rate limit·다른 소비 프로젝트 영향은 기존 프로젝트 규칙을 따른다.
+
+## 프로세스 종료 규칙 (ISS-0002 — 2026-10-07 사고 · 2026-10-25 재발)
+이 서버에는 다른 프로젝트의 운영 pm2 프로세스(`next-server` 등)와 다른 세션의 dev 서버가 **같은 이름으로** 함께 돈다. 직접 띄운 프로세스는 **띄울 때 PID 를 파일에 기록하고 그 PID 로만 종료**한다(종료 전 `/proc/<pid>/cwd`·cmdline 으로 내 것이 맞는지 확인). `pkill -f`·`killall`·이름/패턴 기반 종료와 `pm2 stop|restart|delete|kill` 은 **금지**. 종료 후 `ss -ltn` 으로 내 포트만 비었는지 확인한다.
+
+- 2026-10-07: QA 가 `pkill -f "next-server"` 로 운영 앱 7개(odinue·themeal·stockinvest·thecareer·thethinker·voicevault·thekaiwa)를 재시작시켰다.
+- 2026-10-25: **같은 패턴이 다시 실행됐다**(서브에이전트, 범위 제한 없음). 영향은 아무도 확인하지 못했다 — pm2 가 몇 초 안에 되살리므로 보는 사람이 없으면 흔적이 남지 않는다.
+- 포트·경로로 좁힌 패턴(`pkill -f "http.server 8765"`)도 **다른 세션이 같은 포트를 쓰면 남의 것을 죽인다.** PID 가 유일한 안전한 기준이다.
+- 이 프로젝트의 운영 pm2 앱: 없음(이 서버 pm2 목록에 없다 — 2026-10-31 실측)
