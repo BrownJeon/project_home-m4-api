@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Stage a private local gateway plist; never control the running service."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import socket
+import stat
+import subprocess
+import sys
+
+
+HOME = Path('/Users/brownjeon')
+PARENT = HOME / 'services/home-m4-api/migration-task-010'
+SOURCE = HOME / 'Library/LaunchAgents/ai.openclaw.gateway.plist'
+ROOT_PLIST = Path('/Library/LaunchDaemons/ai.openclaw.gateway.plist')
+LABEL = 'ai.openclaw.gateway'
+SOURCE_KEYS = {
+    'Comment', 'EnvironmentVariables', 'KeepAlive', 'Label',
+    'ProgramArguments', 'RunAtLoad', 'StandardErrorPath', 'StandardOutPath',
+}
+ENV_KEYS = {
+    'HOME', 'PATH', 'OPENCLAW_GATEWAY_PORT', 'OPENCLAW_GATEWAY_TOKEN',
+    'OPENCLAW_LAUNCHD_LABEL', 'OPENCLAW_SYSTEMD_UNIT',
+    'OPENCLAW_SERVICE_MARKER', 'OPENCLAW_SERVICE_KIND', 'OPENCLAW_SERVICE_VERSION',
+}
+
+
+class Refusal(Exception):
+    pass
+
+
+def require(condition):
+    if not condition:
+        raise Refusal()
+
+
+def protected_directory(path):
+    info = path.lstat()
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == 501)
+    require(stat.S_IMODE(info.st_mode) == 0o700)
+
+
+def require_system_job_absent():
+    job = subprocess.run(['/bin/launchctl', 'print', 'system/' + LABEL],
+                         capture_output=True, check=False)
+    require(job.returncode != 0
+            and b'Could not find service "ai.openclaw.gateway"' in job.stderr)
+
+
+def read_source():
+    fd = os.open(SOURCE, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 501)
+        require(stat.S_IMODE(info.st_mode) in (0o600, 0o644))
+        with os.fdopen(fd, 'rb', closefd=False) as stream:
+            content = stream.read()
+        current = SOURCE.lstat()
+        require((current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns)
+                == (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns))
+        return content, info
+    finally:
+        os.close(fd)
+
+
+def create_private(directory_fd, name, content):
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                 0o600, dir_fd=directory_fd)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'wb', closefd=False) as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(fd)
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 501
+                and stat.S_IMODE(info.st_mode) == 0o600)
+    finally:
+        os.close(fd)
+
+
+def main():
+    require(sys.platform == 'darwin' and os.getuid() == 501 and os.geteuid() == 501)
+    require(socket.gethostname().split('.')[0] == 'm4-api-server')
+    # Reject symlink ancestors before opening the protected parent.
+    for ancestor in set(PARENT.parents) | set(SOURCE.parents):
+        require(not ancestor.is_symlink())
+    require(not HOME.is_symlink() and not PARENT.is_symlink())
+    protected_directory(PARENT)
+    require(not os.path.lexists(ROOT_PLIST))
+    require_system_job_absent()
+    original, info = read_source()
+    source = plistlib.loads(original)
+    require(isinstance(source, dict) and source.get('Label') == LABEL)
+    require(set(source) == SOURCE_KEYS)
+    require(source.get('ProgramArguments') == [
+        '/opt/homebrew/bin/node',
+        '/opt/homebrew/lib/node_modules/openclaw/dist/index.js',
+        'gateway', '--port', '18789',
+    ])
+    require(source.get('RunAtLoad') is True and source.get('KeepAlive') is True)
+    require('WorkingDirectory' not in source and 'UserName' not in source)
+    require(source.get('StandardOutPath') == str(HOME / '.openclaw/logs/gateway.log'))
+    require(source.get('StandardErrorPath') == str(HOME / '.openclaw/logs/gateway.err.log'))
+    env = source.get('EnvironmentVariables')
+    require(isinstance(env, dict) and set(env) == ENV_KEYS)
+    require(all(isinstance(value, str) for value in env.values()))
+    require(env['HOME'] == str(HOME) and env['OPENCLAW_GATEWAY_PORT'] == '18789')
+    require(env['OPENCLAW_GATEWAY_TOKEN'].strip() != '')
+    require(env['OPENCLAW_LAUNCHD_LABEL'] == LABEL)
+    require(env['PATH'] == '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin')
+    require(env['OPENCLAW_SERVICE_MARKER'] == 'openclaw')
+    require(env['OPENCLAW_SERVICE_KIND'] == 'gateway')
+    require(env['OPENCLAW_SERVICE_VERSION'] == '2026.2.15')
+    staged = dict(source)
+    staged['UserName'] = 'brownjeon'
+    encoded = plistlib.dumps(staged, sort_keys=False)
+    decoded = plistlib.loads(encoded)
+    require(decoded['EnvironmentVariables'] == env)
+    require({key: value for key, value in decoded.items() if key != 'UserName'} == source)
+    # Recheck source and system target immediately before creating artifacts.
+    require(read_source()[0] == original and not os.path.lexists(ROOT_PLIST))
+    parent_fd = os.open(PARENT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parent_info = os.fstat(parent_fd)
+        require(parent_info.st_uid == 501 and stat.S_IMODE(parent_info.st_mode) == 0o700)
+        backup_name = 'gateway-backup-20261118'
+        require_system_job_absent()
+        os.mkdir(backup_name, 0o700, dir_fd=parent_fd)
+        backup_fd = os.open(backup_name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                            dir_fd=parent_fd)
+        try:
+            os.fchmod(backup_fd, 0o700)
+            create_private(backup_fd, 'original-agent.plist', original)
+            manifest = {
+                'source': str(SOURCE), 'staged': str(PARENT / (LABEL + '.plist')),
+                'source_sha256': hashlib.sha256(original).hexdigest(),
+                'staged_sha256': hashlib.sha256(encoded).hexdigest(),
+                'source_uid': info.st_uid, 'source_gid': info.st_gid,
+                'source_mode': oct(stat.S_IMODE(info.st_mode)),
+                'label': LABEL, 'user': 'brownjeon',
+                'operation': 'stage-only; no service changes',
+            }
+            create_private(backup_fd, 'manifest.json', json.dumps(manifest).encode())
+            create_private(parent_fd, LABEL + '.plist', encoded)
+        finally:
+            os.close(backup_fd)
+    finally:
+        os.close(parent_fd)
+    print(json.dumps({'status': 'staged', 'backup': str(PARENT / backup_name),
+                      'staged': str(PARENT / (LABEL + '.plist')), 'sameEnv': True,
+                      'UserName': 'brownjeon', 'uid': 501, 'mode': '0600'}))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        # Parsing and OS exceptions may contain private values or raw plist data.
+        print('status=refused; no service changes; preserve any partial private artifacts',
+              file=sys.stderr)
+        sys.exit(1)

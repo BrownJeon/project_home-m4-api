@@ -1,12 +1,20 @@
 ---
 project: home-m4-api
-updated: 2026-08-28
+updated: 2026-11-18
 tags:
   - type/context
 ---
 # 현재 상태
 
 ## 지금 상태
+
+**현재 — 2026-11-18 07:52 task-012 완료.** 07:21자동백업13개를새native격리환경에실복원해13컬렉션14,109포인트전체ID/vector/payload논리데이터/schema/count와39개exacttop5검색동등을확인했다. source13해시불변·운영PID/runs/cron/script/deep전후유지·시험nativeexit0/포트해제·Tester독립QA통과. 운영은조회만·기존VM/data수정/기동없음,원본/시험자료private보존. sudo/앱버전변경/commitpush없음. → [[task-012-qdrant-backup-restore-verification]]
+
+**task-011 완료 당시 상태 — 2026-11-18 07:25.** Qdrant 매일04:00KST·14일native snapshot 백업cron을등록하고07:21실제스케줄러호출로13개/1,663,616,512bytes·실패0/삭제0/API일치·deep정상을확인했다. 임시항목0/daily1/기존cron3개원문보존·독립QA/문서검토PASS. 다음정규실행11/19 04:00KST예정,복원/장기운용/offsite검증과구분. 서비스중단·sudo·gitcommit/push없음. 원본VM/data최소12/02 06:43:44KST보존·삭제별도승인유지. → [[task-011-qdrant-scheduled-backup]]
+
+**task-010 완료 당시 상태 — 2026-11-18 07:08.** 중복 Ollama 정리·Ollama/Redis/Qdrant brownjeon LaunchDaemon 전환과07:02:11 계획 authrestart 뒤 무GUI 관측구간의실제기능을확인했다. 기존키 인증·실제 uncached KB검색·임베딩/생성/Metal·TTS/MPS·deep3true·독립QA/문서검토PASS. Qdrant13컬렉션14,109포인트대조·수동백업13개완료,자동백업cron은미등록. 기존node_exporter실행파일은사용자가root:wheel로정정했고동일SHA/metrics정상확인. OpenClaw는이전제외·삭제없음. 원본VM/container/data는최소2026-12-02 06:43:44KST까지보존·삭제별도승인. 정전FileVault수동해제한계유지. 앱코드/버전변경·gitcommit/push없음. 아래준비/과거상태는당시이력이다. → [[task-010-m4-service-launchdaemon-migration]]
+
+**당시 준비 기록 — 2026-11-18 task-010.** M4 공용 서비스의 GUI 로그인 의존성을 줄이는 LaunchDaemon 이전이다. Ollama는 단일 system daemon(brownjeon·기존0.40.6·LAN 유지)으로 전환했고 실제 임베딩·생성·Metal·deep 및 독립 읽기 전용 QA를 확인했다. Redis도 동일8.6.2·RDB·loopback을 유지한 system daemon으로 전환했고 기존 API 키 인증과 독립 읽기 전용 QA를 확인했다. Qdrant는 동일스냅샷의Linux/macOS 실복원·13컬렉션13983포인트 논리데이터/검색대조를통과했고 운영설치준비까지완료했다. 사용자root설치·최종frozen전환과무GUI재부팅은남았다. **OpenClaw gateway/daily는 삭제 예정이라는 사용자 결정으로 이전에서 제외**하며 삭제·중지를 실행하지 않는다. sudo는 사용자 직접, 계정 분리 없음. → [[task-010-m4-service-launchdaemon-migration]] 참조. 아래 8월 미배포·미해결 기록은 당시 기록이며 이번 작업에서 현재 상태를 재확인한 것으로 간주하지 않는다.
 
 **⏸ 배포 대기 — 2026-08-28 task-002.** Ollama 호출 타임아웃 계층화 + 타임아웃 504 구분 구현·감사·검증이 전부 끝났으나 **작업 트리에만 있고 commit/push 를 하지 않았다** (이 저장소는 push 가 곧 공유 운영서버 자동배포라 사용자 승인 사항). → [[task-002-ollama-timeout-504]] 참조. 배포 시 클라이언트 영향은 **타임아웃 응답이 500/502 → 504 로 바뀌는 것 하나**이고, Reviewer 가 StockInvest·TradingInvest·BJJ·VoiceVault 클라이언트 소스를 직접 대조해 아무도 상태코드로 분기하지 않음을 확인했다.
 

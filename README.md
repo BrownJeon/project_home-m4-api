@@ -14,7 +14,7 @@ client (X-API-Key 헤더)
 FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
    ├─ Ollama :11434         (LLM 추론·임베딩)
    ├─ Redis :6379            (API key + rate limit + 캐시 + KB 메타 + RDB persist)
-   ├─ Qdrant :6333           (KB 벡터 DB — docker compose, restart=unless-stopped)
+   ├─ Qdrant :6333/:6334     (KB 벡터 DB — native 1.12.4, brownjeon 시스템 LaunchDaemon)
    └─ (Celery worker — 미도입, 5분+ 작업 생기면 추가)
 ```
 
@@ -128,39 +128,53 @@ VoiceVault 처럼 20k자 이상 프롬프트를 정기적으로 보낸다면 기
 
 ## M4 설치 절차 (1회 셋업)
 
+아래 운영 안내는 현재 M4의 배치 기준이다. 새 장비용 자동 설치 절차로 확정된 명령은 아니며, Qdrant의 실제 경로·설치물은 §1.5와 task-010 기록을 따른다.
+
 ### 1) 사전 패키지
 
 ```bash
 # Homebrew 패키지
 brew install python@3.12 redis pyenv
-brew install --cask docker   # Qdrant 컨테이너 호스트
 
-# Redis 부팅 시 자동 시작 + RDB persistence (기본 활성)
-brew services start redis
-redis-cli ping   # → PONG
-
-# Docker Desktop 자동 기동 활성화 (M4 부팅 시 컨테이너 자동 복귀에 필수)
-open -a Docker
-# Docker Desktop → Settings → General → ☑ "Start Docker Desktop when you log in"
-# (선택) System Settings → Users & Groups → Automatically log in as: <user>
-#   → 무인 부팅 시에도 Docker가 자동 기동되도록
+# 운영 M4 Redis: task-010에서 brownjeon 시스템 LaunchDaemon으로 전환(RDB 유지)
+/bin/launchctl print system/com.miraclepenguin.redis
+/opt/homebrew/opt/redis/bin/redis-cli ping   # → PONG
+# 새 설치/복구는 docs/plans/task-010-redis-launchdaemon.md 참고
 
 # Ollama 임베딩 모델 (KB 사용 시 필수)
 ollama pull nomic-embed-text
 ```
 
-### 1.5) Qdrant (KB 벡터 DB) 자동 기동 컨테이너
+### 1.5) Qdrant (KB 벡터 DB) — 현재 M4 native 운영
+
+2026-11-18에 기존 v1.12.4 데이터를 보존하며 native 시스템 LaunchDaemon으로 전환했다. `system/com.miraclepenguin.qdrant`가 **brownjeon**으로 실행하며 HTTP/gRPC는 `127.0.0.1:6333/6334`다. 시스템 plist는 root:wheel 0644, soft/hard nofile은 각각 65536이다.
+
+| 용도 | 현재 M4 경로 |
+|---|---|
+| 실행 파일 | `~/services/qdrant-native/bin/qdrant-1.12.4` |
+| config | `~/services/qdrant-native/config/production.yaml` |
+| 데이터 | `~/services/qdrant-native/data/production-20261118` |
+| snapshot·로그 | `~/services/qdrant-native/snapshots/`, `~/services/qdrant-native/logs/` |
 
 ```bash
-mkdir -p ~/services/qdrant_storage
-cd ~/services/home-m4-api
-docker compose up -d
-docker compose ps   # qdrant: running
-curl http://localhost:6333/readyz   # → ok
-
-# 부팅 시 자동 복귀: docker-compose.yml 의 restart: unless-stopped 정책
-# Docker Desktop이 떠 있으면 컨테이너는 자동으로 다시 올라옴
+# 읽기 전용 상태 확인
+/bin/launchctl print system/com.miraclepenguin.qdrant
+/usr/bin/curl --fail --silent --show-error http://127.0.0.1:6333/readyz
 ```
+
+등록된 job의 재기동은 KB 중단 영향을 사전 고지한 뒤 **사용자가 직접 sudo를 입력**한다. job이 미등록이면 자동 bootstrap·compose 기동으로 대체하지 않고 설치물과 상태를 확인한다.
+
+```bash
+/usr/bin/sudo /bin/launchctl kickstart -k system/com.miraclepenguin.qdrant
+```
+
+06:41 KST 기동 후 13 collections·14,109 points/green, deep 세 항목 true, 기존 API 키 인증·실제 KB 검색을 확인했고 독립 읽기 전용 QA도 통과했다. 이 수치는 당시 관찰값이다.
+
+2026-11-18 **07:02:11 KST 계획 authrestart 1회 후**, 07:03~07:05 관측에서 console=root·GUI501 세션 없음 상태로 Ollama·Redis·Qdrant의 실행과 API 인증·실제 KB 검색·임베딩·생성을 확인했다. 독립 QA도 통과했다. 로그인 부재 판단은 해당 관측 구간에 한정하며, 정전 후 FileVault 수동 해제 한계는 남는다. [재부팅 후 실검증 근거](docs/verification/task-010/headless-reboot-20261118.md).
+
+Ollama·Redis도 brownjeon 시스템 daemon이며, FastAPI `:8000`은 계속 로컬 clone+cron 워치독으로 운영한다(§6).
+
+기존 Colima는 stopped, old container는 stopped/restart=no, old GUI launcher는 disabled·미등록 상태다. `docker-compose.yml`은 **legacy 복구 자료**로만 보존한다. 현재 native와 포트가 겹치므로 임의 `docker compose up/restart`를 실행하지 않는다. 기존 VM·container·`~/services/qdrant_storage`·보호 이전 자료는 **최소 2026-12-02 06:43:44 KST까지 보존하며, 이후에도 삭제는 별도 승인**이다. [이전·복구 경계](docs/plans/task-010-qdrant-native-launchdaemon.md)와 [실행 이력](agent-vault/10-Flow/tasks/task-010-m4-service-launchdaemon-migration.md)을 참조한다.
 
 ### 2) 저장소 clone
 
@@ -382,6 +396,10 @@ export const ai = {
 
 ## 운영 메모
 
+- **Ollama 기동(2026-11-18)**: `system/com.miraclepenguin.ollama` LaunchDaemon 하나가 brownjeon으로 앱 내장0.40.6을 실행한다. `OLLAMA_HOST=0.0.0.0:11434`, 기존 로컬 모델 경로를 유지한다. 상태는 `/bin/launchctl print system/com.miraclepenguin.ollama`로 확인한다. 등록된 job 재기동은 영향 고지 후 사용자가 `/usr/bin/sudo /bin/launchctl kickstart -k system/com.miraclepenguin.ollama`를 직접 실행한다. 앱·터미널의 별도 `serve`나 `brew services start ollama`로 중복 서버를 만들지 않는다. [Ollama 전환 당시 확인](docs/verification/task-010/ollama-launchdaemon-20261118.md); 재부팅 후 무GUI 실행·기능 결과는 §1.5의 실검증 근거를 따른다.
+
+- **Redis 기동(2026-11-18)**: `system/com.miraclepenguin.redis`가 brownjeon으로 기존8.6.2·config·RDB·loopback6379를 유지한다. `brew services start redis`로 사용자 agent를 다시 만들지 않는다. 상태는 `/bin/launchctl print system/com.miraclepenguin.redis`로 확인하고 등록 job 재기동은 영향 고지 후 사용자 직접 `/usr/bin/sudo /bin/launchctl kickstart -k system/com.miraclepenguin.redis`로 한다. [전환·기존 키 검증](docs/verification/task-010/redis-launchdaemon-20261118.md).
+- **Qdrant 기동·백업(2026-11-18)**: native 1.12.4 시스템 daemon과 로컬 경로는 §1.5를 따른다. 백업 runtime은 `~/services/qdrant-native/backup_qdrant.sh`, snapshot은 같은 루트의 `snapshots`다. 06:43:44~51 KST 수동 실행은 exit0·13개 성공·실패/정리 삭제 0건이었다. 이후 **brownjeon daily cron을 매일 04:00 KST로 등록**했고, 07:21~07:21:08에 같은 명령의 임시 시각 cron 호출로 13개 성공·실패/정리 삭제 0건을 확인했다. 정규 04시 첫 실행은 **2026-11-19 04:00 KST 예정**이다. 결과는 `logs/qdrant-backup.log`, cron stdout/stderr는 `logs/qdrant-backup-cron.log`(각 0600)에 남는다. [§9.6.1 등록·검증·보존 조건](docs/local-llm.md). 07:47:59 KST에는 자동 생성 snapshot 13개의 1회 격리 복원에서 해당 13컬렉션의 전체 논리 데이터·schema/count와 저장 벡터 39질의의 exact top5 검색 동등성을 확인했다([검증 범위](docs/verification/task-012/qdrant-backup-restore-20261118.md)).
 - **API key 영속**: Redis RDB(`/opt/homebrew/var/db/redis/dump.rdb`) — 기본 활성. M4 재부팅 시 키 보존
 - **Rate limit**: 분당 + 일별 (env로 default 설정, key 발급 시 override). 초과 시 429 + `Retry-After` 헤더
 - **호출 로깅**: `usage:<key>:<day>` 카운터(90일 보관) + 라우트·등급·지연 계량 `metr:*`(90일, §6-7). 조회는 `/observe/*`(X-Observer-Token). 별도 access log 필요하면 uvicorn `--access-log` 활용
@@ -396,7 +414,7 @@ export const ai = {
 | `503 ADMIN_TOKEN not configured` | `.env`의 `ADMIN_TOKEN` 누락 | `~/home-m4-api-run/.env` 수정 + `pkill -f "uvicorn app.main:app"` 후 워치독이 1분 내 자동 재기동(또는 README §6 재기동 커맨드 수동 실행) |
 | `502 LLM returned non-JSON` | LLM이 JSON 외 텍스트 동반 출력 | 프롬프트 `temperature` 낮추기, system 프롬프트에 "JSON 외 텍스트 금지" 강조 |
 | `429 rate limit exceeded` | 분당/일별 한도 초과 | admin endpoint로 키의 `rpm/rpd` 조정 후 재발급 |
-| Ollama 연결 실패 | `OLLAMA_HOST=0.0.0.0:11434` 미설정 또는 ollama 미기동 | `brew services restart ollama` + `OLLAMA_HOST` 영속 설정 |
+| Ollama 연결 실패 | system daemon 상태·포트·로그 확인 필요 | 위 운영 메모의 `launchctl print`로 조회한 뒤 등록 job만 사용자 직접 sudo 재기동. job 미등록이면 task-010 설치물/상태부터 확인 |
 
 ---
 

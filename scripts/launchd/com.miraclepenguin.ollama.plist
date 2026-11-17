@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.miraclepenguin.ollama</string>
+  <key>UserName</key><string>brownjeon</string>
+  <key>ProgramArguments</key>
+  <array><string>/Applications/Ollama.app/Contents/Resources/ollama</string><string>serve</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>/Users/brownjeon</string>
+    <key>OLLAMA_HOST</key><string>0.0.0.0:11434</string>
+    <key>OLLAMA_MODELS</key><string>/Users/brownjeon/.ollama/models</string>
+  </dict>
+  <key>WorkingDirectory</key><string>/Users/brownjeon</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/Users/brownjeon/.ollama/logs/launchdaemon.stdout.log</string>
+  <key>StandardErrorPath</key><string>/Users/brownjeon/.ollama/logs/launchdaemon.stderr.log</string>
+</dict>
+</plist>

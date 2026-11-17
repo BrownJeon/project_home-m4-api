@@ -1,5 +1,10 @@
-# M4 자동 기동 인프라.
-# 부팅 시퀀스: macOS 부팅 → 자동 로그인 → Docker Desktop("Start at login") → restart=unless-stopped 정책으로 컨테이너 자동 복귀.
+# Legacy Qdrant 복구 자료 — 현재 M4 운영 기동 경로가 아니다.
+# 2026-11-18부터 native system/com.miraclepenguin.qdrant(UserName=brownjeon)를 사용한다.
+# 아래 구성·볼륨·restart 선언은 과거 복구 자료로 보존한다. 실제 old container는 stopped/restart=no다.
+# native와 6333/6334가 겹치므로 임의 docker compose up/restart는 실행하지 않는다.
+# 기존 Colima VM/container/data는 최소 2026-12-02 06:43:44 KST까지 보존하며 이후에도 삭제 별도 승인.
+# 현재 경로·기동·복구: README.md §1.5, docs/local-llm.md §9.6,
+# docs/plans/task-010-qdrant-native-launchdaemon.md 참조.
 
 services:
   qdrant:

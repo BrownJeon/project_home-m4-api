@@ -10,9 +10,18 @@ tags:
 
 ## Doing
 
+
+
+
 ## Review
 
 ## Done
+
+- [[task-012-qdrant-backup-restore-verification]] — 자동백업13개 격리복원·14,109포인트전체데이터·39검색동등·원본해시/운영가드유지·정상종료/독립QA 완료
+
+- [[task-011-qdrant-scheduled-backup]] — Qdrant 매일04:00KST 자동백업 등록·실제cron13개성공/삭제0·임시항목제거·기존cron보존·독립QA 완료
+
+- [[task-010-m4-service-launchdaemon-migration]] — 중복 Ollama 정리·Ollama/Redis/Qdrant LaunchDaemon 이전·무GUI 재부팅 후 실제 키/KB/모델/GPU/TTS·독립 QA 완료 (OpenClaw 제외, task-010 완료 당시 자동백업 미등록 → 이후 task-011에서 등록, 원본 최소12/02 06:43 KST보존·삭제별도승인)
 - [[task-005-kb-collection-delete-orphan]] — KB 컬렉션 삭제 정합성·force 삭제·생성 시 고아 감지 (developer → reviewer PASS-with-conditions → 배포 `729c559`, 실제 고아 정리·재생성 확인)
 
 - ✅ **[task-002, 2026-08-28] Ollama read 타임아웃 계층화 + 타임아웃 504 구분 + 동일계열 전수점검** — **배포 대기(commit/push 없음)**

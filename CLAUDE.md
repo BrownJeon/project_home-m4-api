@@ -8,9 +8,9 @@
 ## 의존 인프라 (M4)
 | 컴포넌트 | 위치 | 비고 |
 |---|---|---|
-| Ollama | `:11434` | `OLLAMA_HOST=0.0.0.0:11434` 영속. KB 임베딩 = `bge-m3` (한국어 default), `nomic-embed-text` (영어 전용) |
-| Redis | `:6379` | RDB persist 활성, 키·rate limit·usage·KB 메타 영속 |
-| Qdrant | `:6333` | docker compose, `restart: unless-stopped` → 부팅 자동 복귀, 볼륨 `~/services/qdrant_storage` |
+| Ollama | `:11434` | brownjeon 시스템 LaunchDaemon, 앱 내장 0.40.6·`OLLAMA_HOST=0.0.0.0:11434`. KB = `bge-m3`(한국어 default), `nomic-embed-text`(영어 전용) |
+| Redis | loopback `:6379` | brownjeon 시스템 LaunchDaemon, 8.6.2·기존 RDB 유지. 키·rate limit·usage·KB 메타 영속 |
+| Qdrant | loopback `:6333/:6334` | brownjeon 시스템 LaunchDaemon, native 1.12.4·`~/services/qdrant-native/data/production-20261118`. 2026-11-18 계획 재부팅 후 07:03~05 KST 무GUI 실행 확인; Docker 구성은 legacy 복구 자료 |
 | 본 서비스 | `:8000` | `~/home-m4-api-run`(독립 git clone) + cron 워치독, git push 자동배포 |
 
 ## 기동
