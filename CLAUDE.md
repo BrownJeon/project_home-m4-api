@@ -114,6 +114,7 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 - 운영 보강(`/metrics`, 구조화 로깅, nginx+Authelia) 미진행 (B-5)
 
 ## 완료
+- 2026-11-20 **task-014 — KB 관리 키(접두사 안 컬렉션 생성·삭제)·본문 미저장 upsert·메타 필터 삭제·검색 캐시 세대** (운영 반영 `cb769c4`·`fcebffb`, TheSecondBrain 전용 키 dev·prod 발급). 계약: `docs/local-llm.md` §9.9. 상세: [[task-014-kb-scoped-manage-store-text]]
 - 2026-08-28 **task-002 — Ollama 호출 타임아웃 계층화 + 타임아웃 504 구분** (구현·감사·검증 완료, **배포 미실행**). 단일 `read=300` → 연산별(tags 15 / embed 60 / chat·generate 600 / delete 30) + `X-LLM-Read-Timeout` 헤더(상한 900) + `app/errors.py` 전역 핸들러로 504/503/502 구분. 동일계열 전수점검에서 async 라우트 내 동기 httpx 블로킹 2건·Qdrant 실효 5초·eval 하네스 60초도 함께 수정. 상세: [[task-002-ollama-timeout-504]]
 - 2026-08-19 배포 아키텍처 전환 완료 — `~/home-m4-api-run`(독립 git clone) + `git push` 자동배포(webhook-deploy, 실패 시 자동 롤백) + cron 워치독 락 조율. 포트 8000 표준 확정·전환. 상세: [docs/deploy-migration-runbook.md](docs/deploy-migration-runbook.md), [[task-001-deploy-automation-port-8000]]
 - B-2 캐시 (`app/cache.py`) — embed 라우트만 적용. `RESPONSE_CACHE_TTL=0` 기본 OFF, >0 이면 sha256 키로 적중. chat/generate/analyze는 비결정적이라 의도적으로 캐시 비대상

@@ -11,8 +11,6 @@ tags:
 
 ## Doing
 
-- [[task-014-kb-scoped-manage-store-text]] — TheSecondBrain 의미 검색용 KB 변경: 관리 키의 접두사 컬렉션 생성·삭제(R1)·본문 미저장 upsert(R2)·메타 필터 삭제(R3) + 전용 키 2개(dev·prod)
-
 
 
 
@@ -20,6 +18,8 @@ tags:
 ## Review
 
 ## Done
+
+- [[task-014-kb-scoped-manage-store-text]] — TheSecondBrain 의미 검색용 KB 변경: 관리 키의 접두사 컬렉션 생성·삭제·본문 미저장 upsert·메타 필터 삭제·검색 캐시 세대 + 전용 키 2개(dev·prod) 운영 반영(cb769c4·fcebffb)
 
 - [[task-013-ocr-image-endpoint]] — TheSecondBrain OCR 전용 진입점(TLS :8300, Apple Vision) 운영 반영·실제 경로 13장 178/199·워치독·배포 단계·nginx 외부 차단 확인 완료(c90bc3e·674f888)
 

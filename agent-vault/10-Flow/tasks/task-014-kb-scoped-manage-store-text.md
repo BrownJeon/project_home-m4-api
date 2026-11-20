@@ -1,7 +1,7 @@
 ---
 task_id: task-014
 title: KB 범위 키의 접두사 컬렉션 관리(R1)·본문 미저장 upsert(R2)·메타 필터 삭제(R3) — TheSecondBrain 의미 검색용
-status: doing
+status: done
 base_ref: 50ead1f
 risk_level: R2
 roles_involved: [leader, developer, reviewer, tester, judge, deployer]
@@ -83,11 +83,11 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
 
 ## 완료 기준
 
-- [ ] R1·R2·R3 구현, 신규 시험 + 기존 전체 pytest 통과, 기존 KB 사용처(VoiceVault `docs.voicevault`, news.*, analyze·chat 주입) 응답 불변 확인
-- [ ] Reviewer PASS · Tester PASS
-- [ ] 운영 반영(push → `>>> OK sha=…` 일치, `/health`·`/health/deep`, uvicorn 1개, 기존 컬렉션 검색 1건)
-- [ ] 키 2개 발급(값 무출력), 옮길 위치 안내
-- [ ] TheSecondBrain S2 세션 통지(커밋·배포 시각·계약 변경점·키 이름)
+- [x] R1·R2·R3 구현, 신규 시험 + 기존 전체 pytest 통과, 기존 KB 사용처 응답 불변(시험 기준 — 배포 뒤 소비 프로젝트 실호출은 미관측)
+- [x] Reviewer PASS(-with-Minor 4회) · Tester PASS
+- [x] 운영 반영(push → `>>> OK sha=…` 일치, `/health`·`/health/deep`, uvicorn 1개) — 기존 컬렉션 검색 1건은 소비 프로젝트 키가 없어 미실행
+- [x] 키 2개 발급(값 무출력), 옮길 위치 안내
+- [x] TheSecondBrain S2 세션 통지(커밋·배포 시각·계약 변경점·키 이름)
 
 ## 작업 로그
 
@@ -179,3 +179,19 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
 
 - [2026-11-20 23:39][reviewer/claude Sonnet] REV-014-4 감사 로거 delta 재검증 — **PASS-with-Minor**. 전체 시험 790 passed·1 skipped(58.9s). (1) 전역 logging 설정 없는 새 프로세스에서 `_audit_manage` 호출 시 stderr 로 `asctime INFO kb.manage op=… key_id=… project=…` 줄이 실제 출력됨(직접 실행 확인). uvicorn 기본 dictConfig 는 `disable_existing_loggers=False` 라 기동 후에도 유지(코드 기억 기반, 운영 미실측 — 배포 뒤 로그 1건 확인 필요). (2) extra 는 호출부 3곳 모두 store_text(bool)·force(bool)·deleted(int)뿐, 키 원문·본문·필터 값 없음; 나머지 필드는 collection·key_id(해시)·project. (3) `reload` 2회 뒤에도 핸들러 1개(`if not handlers` 가드 유효). 루트 로거를 나중에 basicConfig 하면 같은 줄이 한 번 더 찍힘(실측: 루트 포맷 `INFO:app.kb.audit:…`) — 현재 앱에 루트 설정 없고 감사 목적상 중복은 무해, 저위험 Minor(m1: 필요 시 `propagate=False` 로 바꾸되 caplog 시험이 깨지므로 시험 수정 동반). (4) 다른 로거·라우트 영향 없음: 변경은 `app.kb.audit` 한 로거, 기존 `logger` 다른 사용처 없음. (5) 새 시험은 수정 전 코드에서 실패해야 함(감사 로거에 핸들러·INFO 레벨 없음 → 첫 assert 실패, 논리 확인; 파일 수정 금지라 실제 되돌려 실행은 안 함). Minor m2: 신규 시험은 `handlers[0]`·`setStream` 에 의존해 핸들러 구성이 바뀌면 깨짐(경미).
 - [23:39][claude/leader] REV-014-4 수용(m1 루트 설정 시 중복 가능·m2 시험의 핸들러 구성 의존 — 낮음). QA 지점 확인은 **재배포 뒤 운영 stderr 감사 줄 실측으로 대신**한다(Tester 미소환 — 수정 지점이 운영 로깅 경로라 로컬 재실행은 Reviewer 실행과 중복). 사전 고지 후 2차 push.
+- [23:41][claude/leader] **운영 반영 2차** push `cb769c4..fcebffb`(23:40:22) → webhook `>>> OK sha=fcebffba5290 port=8000`·`>>> OCR OK … port=8300`(14:40:46~14:41:05Z, exit=0). `/health` ok · `/health/deep` 3 true · 클론 `fcebffb` · uvicorn 1 · 8001 0. **QA 지점 확인(운영 실측)**: dev 키로 시험 컬렉션 생성·삭제 1회 → M4 stderr 에 `kb.manage op=create …` · `op=delete …` 2줄(`key_id=965f589ac651`, `project=thesecondbrain-kb-dev`), 감사 줄 중 `mk_` 0건. 시험 컬렉션 삭제 완료.
+- [23:42][claude/leader] 키 식별자(계량·감사 로그용 해시): dev `965f589ac651` · prod `61e12fe360d4`. 배포 뒤 ~9분 접근 로그의 다른 프로젝트 호출은 `GET /v1/models`·`/observe/summary` 200 뿐 — KB·chat 소비 호출은 **미관측**(배포 전에는 StockInvest `signals.stockinvest` upsert·search, news.* search, chat 200 이 있었다).
+
+## 최종 요약
+
+### [task-014] 세컨드브레인 의미 검색용 KB 변경(관리 키·본문 미저장·필터 삭제) + 전용 키 2개
+
+- **상태**: 완료(운영 반영됨)
+- **무엇이 바뀌었나**: ① 발급 때 `manage_collections:true` 를 준 키만 관리자 토큰 없이 자기 접두사(`secondbrain.dev.*` 등) 안에서 KB 컬렉션을 만들고 지운다(밖은 403). ② 컬렉션·upsert 에 `store_text:false` — Qdrant 에 본문을 두지 않고 검색 응답에서 `text` 를 뺀다(id 필수). ③ `POST /v1/kb/{c}/delete-by-filter` 메타 필터 삭제. ④ 검색 캐시에 컬렉션 세대를 넣어 쓰기 뒤 옛 응답이 안 나오게, 키 경로 생성 잠금·100개 상한, 감사 로그. 기본값은 모두 이전 동작 그대로.
+- **배포**: `cb769c4`(23:32 push, 23:33 `>>> OK`) → `fcebffb`(23:40 push, 23:41 `>>> OK`, 감사 로그 출력 수정). 방식 git push → webhook(M4 :8000 재기동 + OCR :8300). 결과 ok·롤백 없음. **같은 배포에 실린 다른 작업**: task-013 기록 커밋 3개(`649bc45`·`52875ee`·`50ead1f`, 문서만). 이 요약 커밋은 로컬에만(기록만이라 push 안 함 — 다음 배포 때 함께 나간다).
+- **AI 가 검증한 것**: pytest 790 passed·1 skipped(신규 64) · Reviewer 4회(PASS-with-Minor) · Codex C2 적대적 검토 지적 4건 채택·반영 · Tester PASS 7/7(실제 동시 생성 경합 포함) · 운영 연기 시험 dev 17/17·prod 5/5 · 실 Qdrant payload 키 = metadata 만 · 운영 감사 줄 2건(키 원문 없음).
+- **AI 가 못 한 것**: 배포 뒤 다른 프로젝트(VoiceVault·StockInvest 등)의 실제 KB·chat 호출 관측(배포 뒤 ~9분간 호출 없음) · 키 회수 뒤 401(실제 키를 회수하지 않음) · 실 Redis 에서의 잠금 경합(시험은 fakeredis).
+- **👉 사용자가 확인할 것**: ① M2 `~/.config/thesecondbrain/kb-api-key-dev` → M2 `TheSecondBrain/.env` 의 `KB_API_KEY` ② Ubuntu `~/.config/thesecondbrain/kb-api-key-prod` → Ubuntu `/home/brownjeon/apps/thesecondbrain/shared/.env` 의 `KB_API_KEY`. 옮긴 뒤 원본 파일은 지워도 된다. 정상 기준: 세컨드브레인 S2-b 개발 서버에서 의미 검색 연결 시 컬렉션 생성 200.
+- **👉 사용자가 결정할 것**: (선택) nginx 에서 `/v1/kb/secondbrain.` 외부 차단 — 지금은 `api.미라클펭귄.com` 으로도 KB 라우트가 열려 있어 관리 키가 새면 외부에서 접두사 안 컬렉션을 지울 수 있다. 권고: 차단(OCR 차단과 같은 방식, Ubuntu sudo).
+- **남은 일**: `/v1/chat` 의 `kb_collections` 범위 미검사(기존 결함) 별도 task · 위 nginx 차단(선택).
+- **이슈·위험**: KB 는 LAN 평문 HTTP(노트 조각·질의가 LAN 을 평문으로 지남) · 이 키로 chat·embed 등 다른 라우트 호출 가능 · upsert 재확인~쓰기·잠금 해제 GET→DEL 사이 짧은 창 · UUID 가 아닌 문자열 id 는 처리 안 된 예외(기존 동작) · qdrant-client 1.18 ↔ 서버 1.12.4 버전 경고(기존).

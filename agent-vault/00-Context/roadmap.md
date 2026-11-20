@@ -58,7 +58,7 @@ tags: [type/roadmap]
 - [x] (2) 검색 메타데이터 필터
 - [x] (6) 검색 전면 무응답 장애 조사 [[task-003-kb-search-outage-20260902]]
 - [x] (6) 삭제 정합성·강제 삭제·고아 감지 [[task-005-kb-collection-delete-orphan]]
-- [ ] (7) 관리 키의 접두사 컬렉션 생성·삭제·본문 미저장·필터 삭제(TheSecondBrain 의미 검색) [[task-014-kb-scoped-manage-store-text]]
+- [x] (7) 관리 키의 접두사 컬렉션 생성·삭제·본문 미저장·필터 삭제(TheSecondBrain 의미 검색) [[task-014-kb-scoped-manage-store-text]]
 - [ ] (6) 기동 시 컬렉션 중복 생성 409 트레이스백 정리
 
 ### /v1/dataset | 학습 데이터·파인튜닝
