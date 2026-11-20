@@ -49,7 +49,7 @@ tags: [type/roadmap]
 - [ ] (6) 고아 컬렉션 상태 409 회귀 테스트
 
 ### /v1/ocr | 이미지 OCR(별도 TLS 포트)
-- [ ] (7) Apple Vision 이미지 OCR·TheSecondBrain 전용 키·외부 차단 [[task-013-ocr-image-endpoint]]
+- [x] (7) Apple Vision 이미지 OCR·TheSecondBrain 전용 키·외부 차단 [[task-013-ocr-image-endpoint]]
 
 ### /v1/kb | 지식 베이스(RAG)
 - [x] (2) 컬렉션 생성·목록·삭제(관리자)

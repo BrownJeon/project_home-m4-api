@@ -1,8 +1,7 @@
 ---
 task_id: task-013
 title: TheSecondBrain 용 OCR 전용 엔드포인트(Apple Vision, 별도 TLS 포트)
-status: doing
-waiting: [user_decision]
+status: done
 base_ref: 30af6d75bfa04d86e33062c07e533579a28c226f
 risk_level: R2
 roles_involved: [leader, developer, reviewer, tester, judge, codex]
@@ -83,7 +82,7 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
   - 정답: `TheSecondBrain/docs/phase0/fixtures/ocr-real/truth.json` · 채점기: `TheSecondBrain/scripts/phase0/ocr-real-score.py` · 이미지: 개발 기기 `~/secondbrain-dev/ocr-real/`(저장소 밖, sha256 은 `TheSecondBrain/docs/phase0/p0-3-ocr-real-notice.md`) · 기준 결과: `TheSecondBrain/docs/phase0/results/p0-3-ocr-real-score.json`
 - [x] 요청 처리 중·후 디스크에 이미지·결과 파일이 생기지 않음(Metal 셰이더 캐시 색인 갱신은 관찰 기록)(도우미 실행 중 열린 파일 목록, 서비스 디렉터리 전후 비교)
 - [x] `~/home-m4-api-run`·`.env`·brownjeon 홈에 키 서버 워커 인증서·토큰이 없음(파일명·경로만, 내용·`.env` 값 열람 없음)
-- [ ] (평문 404 ✅, nginx 차단 규칙은 사용자 sudo 대기) 외부 `https://api.미라클펭귄.com/v1/ocr/image` 차단, 평문 `http://…:8000/v1/ocr/image` 는 404
+- [x] (평문 404 ✅, nginx 차단 ✅ 2026-11-20 21:28) 외부 `https://api.미라클펭귄.com/v1/ocr/image` 차단, 평문 `http://…:8000/v1/ocr/image` 는 404
 - [x] TLS: 고정 인증서로 검증 성공, 다른 인증서·평문 HTTP 는 실패, TLS 1.1 이하 거부
 - [x] 도우미 충돌 보고서 내용 1회 확인(글자·이미지가 남지 않는지)
 - [x] 독립 Reviewer·Tester PASS → 사용자 승인 → 배포, webhook 로그 `>>> OK sha=... port=8000`
@@ -211,6 +210,8 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
 
 - [2026-11-20 21:15][Leader] **기록 커밋 push 배포**(사용자 "push 진행", 이 세션) — `c90bc3e..674f888`. webhook 로그 같은 sha 로 `>>> OK sha=674f8886418592f614d74f1906f82bf477e44050 port=8000`(1182행) → 도우미 소스 동일이라 재컴파일 생략·자체 시험 pass(2/2) → `ocr-service.sh restart`(stopped pid=78179 → started pid=79415) → `>>> OCR OK sha=674f8886… port=8300`(1236행), END exit=0(12:15:12 UTC). **배포 스크립트 OCR 단계 첫 실동작 확인**. 배포 뒤 `:8000` `/health` ok·`/health/deep` 3종 true·uvicorn 1개·8001 없음, Ubuntu→`:8300` `/health` ok·`/health/deep` `{"redis":true,"ocr":{"helper_present":true,"helper_version":"1.0.0","helper_sha256_ok":true}}`.
 - [2026-11-20 20:5x][Leader] ⑧ nginx 첫 실행 시도는 반영되지 않았다(백업·차단 줄 없음, 외부 호출 10초 504 그대로) — 단계별 명령으로 사용자 재실행 대기.
+
+- [2026-11-20 21:3x][Leader] ⑧ nginx 반영 확인: 사용자가 Ubuntu 에서 백업(`api.미라클펭귄.com.conf.bak-task013-20261120212846`) → 10행에 `location ^~ /v1/ocr/ { return 404; }` 삽입 → `nginx -t` ok → reload. 외부 `POST https://api.미라클펭귄.com/v1/ocr/image` **404(0.07초)**, `GET /v1/ocr/x` 404(0.02초) — 반영 전 10초 504 에서 바뀜. `/v1/OCR/image`(대문자)는 nginx 규칙 밖이라 백엔드로 가 504(옛 IP 프록시) — `:8000` 에는 OCR 경로가 없어 닿더라도 404. **task-013 완료.**
 
 ## Developer 기록
 
@@ -421,12 +422,12 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
 
 ### [task-013] TheSecondBrain 용 이미지 OCR 엔드포인트 (M4 Apple Vision, TLS 8300)
 
-- **상태**: 운영 중. 완료 기준 중 **외부 nginx `/v1/ocr/` 차단 1건만 사용자 sudo 대기**(2026-11-20 21:2x 사용자 "나중에 할게"). 그 외 완료 기준 충족.
+- **상태**: 완료(2026-11-20 21:3x). 완료 기준 전부 충족 — nginx `/v1/ocr/` 차단은 사용자가 21:28 실행(백업 `api.미라클펭귄.com.conf.bak-task013-20261120212846`), 외부 `POST /v1/ocr/image` 0.07초 404 확인.
 - **무엇이 바뀌었나**: TheSecondBrain 서버가 `https://192.168.219.100:8300/v1/ocr/image` 로 이미지 1장을 보내면 줄별 글자·신뢰도·위치(왼쪽 위 원점)와 엔진 지문을 받는다. 기존 `:8000` 게이트웨이에는 OCR 경로가 없다(404). 계약 v1 대비 추가: 408 `ocr_upload_timeout`, 403 `ocr_forbidden_origin`, `X-Request-Id` 필수, `/health/deep` 은 OCR 진입점(:8300)에 있음.
 - **배포**: `c90bc3e`(코드, 20:34 KST, `>>> OK … port=8000`) → `674f888`(기록, 21:15 KST, `>>> OK … port=8000` + `>>> OCR OK … port=8300`). 같은 배포에 실린 다른 작업 없음. 이후 기록 커밋은 로컬에만(기록만 바뀐 커밋은 따로 push 안 함). 운영 변경: M4 OCR 인증서(만료 2029-02-22)·Ubuntu 배포 스크립트 OCR 단계·M4 워치독 OCR 감시·OCR 전용 키(Ubuntu `~/.config/thesecondbrain/ocr-api-key`, 0600)·OCR 서버 첫 기동. 되돌리기 `docs/ocr-ops-patches.md`.
 - **AI 가 검증한 것**: 시험 726 통과·1 생략 · Reviewer PASS-with-Minor 2회 · Tester PASS · 실제 경로(Ubuntu→M4) 공개 13장 178/199·CER 3.39%(P0-3 기준과 장별 동일), 서버 처리 208~411ms · 고정 인증서만 검증 성공, 평문·시스템 CA·TLS1.1 실패 · no-store · 요청 중 디스크에 이미지·결과 파일 0(Metal 셰이더 캐시 색인 갱신만 관찰) · 충돌 보고서에 글자·이미지 흔적 0 · 로그에 글자 0 · 키 서버 자격 파일 부재 · 워치독 34초 자동 복구 · 배포 스크립트 OCR 단계 실동작.
-- **AI 가 못 한 것**: 외부 경로 차단 확인(nginx 미반영) · `/v1/chat` 1건·소비 프로젝트 동작 확인(키 필요, `:8000` 코드 변경 없음) · Codex C2 는 래퍼 snapshot_modified 로 incomplete(지적 5건은 Reviewer 가 판정·반영, 재실행 안 함).
-- **👉 사용자가 확인할 것**: Ubuntu 셸에서 nginx 단계별 명령(백업 → `location ^~ /v1/ocr/ { return 404; }` 를 `location /` 위에 삽입 → `nginx -t` → reload) 실행 뒤 알려 주면 외부 호출 404 확인 후 이 task 를 done 으로 닫는다.
+- **AI 가 못 한 것**: `/v1/chat` 1건·소비 프로젝트 동작 확인(키 필요, `:8000` 코드 변경 없음) · Codex C2 는 래퍼 snapshot_modified 로 incomplete(지적 5건은 Reviewer 가 판정·반영, 재실행 안 함).
+- **👉 사용자가 확인할 것**: 없음.
 - **👉 사용자가 결정할 것**: 후속 — M4 pf 허용 목록(같은 망 기기의 OCR 약 2분 응답 불능 위험) · nginx `api.` 프록시 대상 옛 IP(.163) 정정 여부(외부 게이트웨이 경로가 지금 끊겨 있음, task-013 과 별개) · 무중단 인증서 교체(`--stage`).
-- **남은 일**: ⑧ nginx 차단, 그 뒤 status done·roadmap `/v1/ocr` 체크.
+- **남은 일**: 없음(후속 권고는 위 "결정할 것"). nginx 규칙은 소문자 `/v1/ocr/` 만 막는다 — 대문자 `/v1/OCR/` 은 백엔드로 넘어가지만 `:8000` 에 OCR 경로가 없어 404(대소문자 구분)라 1차 방어는 유지.
 - **이슈·위험**: 무요청 TCP 연결 시간 제한 없음(수용) · Redis 장애 시 평문 500(기존 공통 동작) · 인증서 교체 때 짧은 OCR 중단 · OCR 키로 `:8000` 다른 기능 호출 가능(계약 §3-3, KB 컬렉션은 막음).
