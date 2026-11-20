@@ -203,12 +203,31 @@ def test_manage_key_force_deletes_orphan_inside_prefix(
 
 def test_manage_audit_log_has_no_key_or_text(client, admin_headers, respx_mock_embeddings, caplog):
     key = _manage_key(client, admin_headers)
-    with caplog.at_level("INFO", logger="app.routes.kb"):
+    with caplog.at_level("INFO", logger="app.kb.audit"):
         assert _create(client, {"X-API-Key": key}, COLL).status_code == 200
         client.delete(f"/v1/kb/collections/{COLL}", headers={"X-API-Key": key})
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("kb.manage")]
     assert len(lines) == 2 and "op=create" in lines[0] and "op=delete" in lines[1]
     assert all(key not in ln for ln in lines)
+
+
+def test_audit_logger_emits_without_global_logging_config():
+    """운영(:8000)은 app.* 로깅 설정이 없다 — 감사 로거가 자기 핸들러로 INFO 를 내보내야 한다."""
+    import io
+    import logging
+
+    audit = logging.getLogger("app.kb.audit")
+    assert audit.level == logging.INFO and audit.handlers
+    handler = audit.handlers[0]
+    buf = io.StringIO()
+    old = handler.setStream(buf)
+    try:
+        kb_routes._audit_manage("create", COLL, {"actor": "key", "key_id": "abc123def456", "project": "p", "key": "mk_secret"})
+        kb_routes._audit_manage("create", COLL, {"actor": "admin"})  # 관리자 경로는 남기지 않는다
+    finally:
+        handler.setStream(old)
+    out = buf.getvalue()
+    assert out.count("kb.manage op=create") == 1 and "key_id=abc123def456" in out and "mk_secret" not in out
 
 
 # ---------- R2: 본문 미저장 ----------

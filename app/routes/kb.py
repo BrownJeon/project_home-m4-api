@@ -23,7 +23,16 @@ from ..config import get_settings
 from ..store import collection_in_manage_scope, get_redis, key_id_of
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
+
+# 관리 동작 감사 로그(task-014). :8000 앱은 app.* 로거의 출력 설정이 없어 INFO 가 버려진다(운영 실측
+# 2026-11-20: 배포 뒤 키 경로 생성·삭제 4건에 감사 줄 0). 전용 로거에 stderr 핸들러를 직접 붙인다 —
+# 운영에서는 워치독이 stderr 를 ~/ai-api-local-logs/stderr.log 로 보낸다. 상위 전파는 유지(시험 caplog).
+audit_logger = logging.getLogger("app.kb.audit")
+if not audit_logger.handlers:
+    _audit_handler = logging.StreamHandler()
+    _audit_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    audit_logger.addHandler(_audit_handler)
+audit_logger.setLevel(logging.INFO)
 
 # 관리 키 한 개가 자기 접두사 안에 둘 수 있는 컬렉션 수(task-014) — 키 유출 시 Qdrant 컬렉션
 # 무한 생성을 막는 상한. 관리자 토큰 경로에는 적용하지 않는다.
@@ -38,7 +47,7 @@ def _audit_manage(op: str, collection: str, actor: dict, **extra: Any) -> None:
     if actor.get("actor") != "key":
         return
     tail = "".join(f" {k}={v}" for k, v in extra.items())
-    logger.info(
+    audit_logger.info(
         "kb.manage op=%s collection=%s actor=key key_id=%s project=%s%s",
         op, collection, actor.get("key_id", "?"), actor.get("project", "?"), tail,
     )

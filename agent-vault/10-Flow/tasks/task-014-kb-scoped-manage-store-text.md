@@ -34,7 +34,7 @@ updated: 2026-11-20
 
 | 이벤트 ID | 시각(KST) | 사건 | 이전 → 현재 담당 / 절차 | 범위·남은 일 | 근거 |
 |---|---|---|---|---|---|
-| exec-001 | 2026-11-20 22:5x | 이력서 작성·착수(주 작업 인수) | 없음 → claude / claude_standard | Leader = TheSecondBrain 하위 세션(M2). judge intake → 설계 → 구현 → reviewer → tester → 배포 → 키 발급 → 통지. 전부 남음 | TheSecondBrain 메인 세션 위임(사양 `TheSecondBrain/docs/phase1a-s2-spec.md` §3-6 P7-2·P7-3) + 사용자 상시 지시(2026-11-20 "세컨드브레인 하위 세션 작업은 권고안대로 승인 없이 진행하고 기록만") |
+| exec-001 | 2026-11-20 ~22:4x(추정) | 이력서 작성·착수(주 작업 인수) | 없음 → claude / claude_standard | Leader = TheSecondBrain 하위 세션(M2). judge intake → 설계 → 구현 → reviewer → tester → 배포 → 키 발급 → 통지. 전부 남음 | TheSecondBrain 메인 세션 위임(사양 `TheSecondBrain/docs/phase1a-s2-spec.md` §3-6 P7-2·P7-3) + 사용자 상시 지시(2026-11-20 "세컨드브레인 하위 세션 작업은 권고안대로 승인 없이 진행하고 기록만") |
 
 ## 목표
 
@@ -91,8 +91,8 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
 
 ## 작업 로그
 
-- [22:5x][claude/leader] 이력서 작성, judge intake R2·C1 Codex 불필요. 설계 확정(위 표).
-- [23:1x][developer/claude Opus — 메인 세션이 developer 역할 수행] **구현 완료 — Reviewer 대기.** 운영 변경·M4 접속·키 발급·commit·push·`.env` 열람 없음. 작업 기기 M2.
+- [~22:4x(추정)][claude/leader] 이력서 작성, judge intake R2·C1 Codex 불필요. 설계 확정(위 표).
+- [~22:5x(추정)][developer/claude Opus — 메인 세션이 developer 역할 수행] **구현 완료 — Reviewer 대기.** 운영 변경·M4 접속·키 발급·commit·push·`.env` 열람 없음. 작업 기기 M2.
   - 변경: `app/store.py`(키 `manage_collections` 필드·`is_manage_prefix_scope`·`collection_in_manage_scope`, 일반 키 발급·목록 응답 형태 불변) · `app/routes/admin.py`(발급 요청 `manage_collections` + 접두사형 범위 검증 422) · `app/auth.py`(`require_kb_manager`·`assert_manage_scope`, 관리 라우트의 무효 키 401→403 통일) · `app/kb.py`(`store_text` 메타·upsert 정책·검색 text 생략·엄격 필터·`delete_by_filter`) · `app/routes/kb.py`(생성·삭제 라우트 인증 교체, 모델 제한·키별 100개 상한·감사 로그, `delete-by-filter` 라우트) · `app/routes/chat.py`·`analyze.py`(text 없는 hit 건너뜀) · `docs/local-llm.md` §9.9.
   - 설계 중 바꾼 것: 관리 라우트에서 무효·회수 키를 403 으로 통일(처음 구현은 401) — 기존 `test_qa_task006`(자격 없음 기준선과 같은 거부) 불변식 때문. 문서·시험에 반영.
   - 실행한 검사(실제 결과): 기존 전체 pytest(변경 후, 신규 제외) **726 passed · 1 skipped**(기준선과 동일) → 신규 `tests/test_kb_manage.py` **45 passed** → 전체 **771 passed · 1 skipped**(`~/.node-local/m4api-venv/bin/python -m pytest -p no:cacheprovider -W ignore -q`). lint 도구(ruff) 미실행.
@@ -105,7 +105,7 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
   - **확인 못 한 것**: 실제 Qdrant HTTP 클라이언트의 경로 인코딩(시험은 in-memory), 분당 상한 429 경로의 관리 라우트 전용 시험(코드상 `require_api_key` 재사용으로 통과 추정), 키 경로 컬렉션 상한의 동시 생성 경합(TOCTOU — 최대 몇 개 초과 가능, 영향 작음), docs §9.9 본문, 외부 소비 프로젝트 실제 파서.
   - **시험 평가**: 권한 경계(접두사 밖·유사 접두사·접두사 자체·기존 3종 키·발급 검증)와 본문 미저장(payload 직접 조회)은 실제로 성질을 검증한다. 빠진 경계: 필터 값 형식(M1), 대소문자/인코딩 경로 이름, 429 경로, 상한 동시성. 시험 보강 후 delta 재검증 권고.
   - high_risk_areas(QA): `app/kb.py` `_build_qdrant_filter` strict 분기·`delete_by_filter`, `app/routes/kb.py` 필터 삭제 라우트 입력 검증, `app/auth.py` `require_kb_manager` 분기.
-- [23:4x][developer/claude Opus — 메인 세션] **REV-014-1 반영 — Reviewer delta 재검증 대기.** M1(채택): `_build_qdrant_filter(strict=True)` 가 Qdrant 형식으로 좁힘 — 정확 일치 str·int·bool(실수 불가) / 목록은 전부 str 또는 전부 int / 범위는 전부 유한 숫자 또는 전부 날짜 문자열, Qdrant 모델 `ValidationError`·`ValueError`·`TypeError` 를 `InvalidFilter`(400) 로 변환. L1(채택): `delete_by_filter` 주석·라우트 주석·문서 §9.9 를 "빈 필터만 막고 넓은 조건은 전부 지울 수 있음, 개수는 근사값" 으로 정정. L2·L3: 수용(가산 필드·기존 캐시 한계, 문서 §9.9 알려진 한계에 이미 기록).
+- [~23:0x(추정)][developer/claude Opus — 메인 세션] **REV-014-1 반영 — Reviewer delta 재검증 대기.** M1(채택): `_build_qdrant_filter(strict=True)` 가 Qdrant 형식으로 좁힘 — 정확 일치 str·int·bool(실수 불가) / 목록은 전부 str 또는 전부 int / 범위는 전부 유한 숫자 또는 전부 날짜 문자열, Qdrant 모델 `ValidationError`·`ValueError`·`TypeError` 를 `InvalidFilter`(400) 로 변환. L1(채택): `delete_by_filter` 주석·라우트 주석·문서 §9.9 를 "빈 필터만 막고 넓은 조건은 전부 지울 수 있음, 개수는 근사값" 으로 정정. L2·L3: 수용(가산 필드·기존 캐시 한계, 문서 §9.9 알려진 한계에 이미 기록).
   - 시험 추가: 거부 입력 6종(실수·혼합 목록·불리언 목록·날짜 아닌 범위 문자열·숫자/문자 섞인 범위·중첩 목록) + NaN·Infinity 2건 + 날짜 범위·불리언 정확 일치 정상 삭제 1건. 실행 결과: 신규 파일 **54 passed**, 전체 **780 passed · 1 skipped**. 바뀐 파일은 `app/kb.py`·`app/routes/kb.py`(주석)·`docs/local-llm.md`·`tests/test_kb_manage.py` — 의도한 범위 안.
 - [23:5x][reviewer/claude Sonnet] **REV-014-2 delta 재검증 — 판정 PASS-with-Minor (Critical 0 · High 0 · Medium 0 · Low 1).** 범위: `app/kb.py` `_build_qdrant_filter`·`delete_by_filter`·새 import, `routes/kb.py` `DeleteByFilterRequest` 주석, `tests/test_kb_manage.py` `test_delete_by_filter_*`, `docs/local-llm.md` §9.9 5). 코드 수정·commit·원격 접속·`.env` 열람 없음. 실행: 전체 pytest **780 passed · 1 skipped**(88초).
   - (1) M1 해소 확인(저장소 밖 탐침 30여 입력, strict): `{"a":1.5}`·`[1,"x"]`·`[true]`·`{"gte":"x"}`·NaN/Infinity(값·범위)·혼합 범위·bool 범위·빈 dict/목록·None·중첩 목록·미지 연산자·빈 키/비문자열 키·`"2026-13-45"`·NUL·초장문 날짜 문자열 모두 `InvalidFilter`(→400)이고, 예외가 새는 입력은 0건. 라우트 `except InvalidFilter`→400, 비-JSON 상수(NaN/Infinity)는 시험이 400/422 로 확인. 거부 시험은 삭제 0건(point 3개 유지)까지 단언.
@@ -114,12 +114,12 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
   - (4) L1 문구: 코드 주석·라우트 주석·§9.9 모두 "빈 필터만 막고 넓은 조건은 전부 지울 수 있음, 개수는 근사값" 으로 실제 동작과 일치. 확인.
   - **Low N1** `kb.py` 엄격 검사가 int 크기를 제한하지 않음: `{"a":10**30}`·`[10**30]`·`{"gte":10**30}` 는 400 없이 통과해 Qdrant 서버에서 거부될 수 있다(그 경우 `KbQdrantError`→502, 500 아님, 삭제 안 됨). 실제 서버 거동은 인메모리 시험에서 재현 못 해 **미확인**. 필요하면 정수를 int64 범위로 제한(권고, 비차단).
   - 확인 못 한 것: 실제 Qdrant 서버의 초대형 정수·특수 문자 키 처리. high_risk_areas(QA): N1 입력 1회, `a.b` 같은 점 포함 키(조건 생성은 되나 의미는 미검증).
-- [23:5x][claude/leader] REV-014-2 Low N1(int64 초과 정수가 400 대신 502, 삭제 없음) **수용** — 안전한 실패, 재순환 비용 대비 이득 작음. 남은 위험에 기록. judge C2 codex_gate: `codex_required=true`·`adversarial-review`·focus `security`(CX-limit-unknown-r2, 호출 0/4) → Codex C2 실행(래퍼, 읽기 전용).
+- [~23:08(추정)][claude/leader] REV-014-2 Low N1(int64 초과 정수가 400 대신 502, 삭제 없음) **수용** — 안전한 실패, 재순환 비용 대비 이득 작음. 남은 위험에 기록. judge C2 codex_gate: `codex_required=true`·`adversarial-review`·focus `security`(CX-limit-unknown-r2, 호출 0/4) → Codex C2 실행(래퍼, 읽기 전용).
 
 ## Codex 검토
 
-### [2026-11-20 23:1x(14:09 UTC 시작)] C2 adversarial-review focus=security — done
-- judge 판정: 작업 로그 [23:5x] 항목(codex_required=true, CX-limit-unknown-r2) / 호출 차수: 1/4
+### [2026-11-20 23:09(14:09 UTC 시작, 370초)] C2 adversarial-review focus=security — done
+- judge 판정: 작업 로그 [~23:08] 항목(codex_required=true, CX-limit-unknown-r2) / 호출 차수: 1/4
 - 대상: repo=/Volumes/homes/brownjeon/project/home-m4-api base=50ead1f(task_file) snapshot=4fcfc91 (files_modified_in_snapshot 없음, 370초)
 - 지적 4건:
   - [medium] app/routes/kb.py:163 — 캐시 켠 상태에서 본문 포함 검색을 캐시한 뒤 같은 id 를 store_text:false 로 덮을 때 → 옛 text 가 TTL 동안 응답에 노출 (권고: 컬렉션 세대를 캐시 키에 반영하거나 무효화)
@@ -131,7 +131,7 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
 
 ## 작업 로그(계속)
 
-- [00:1x][developer/claude Opus — 메인 세션] **Codex C2 4건 반영(채택 판정은 Reviewer 대기).** 운영 사실 확인(비밀 아닌 설정만): M4 `RESPONSE_CACHE_TTL=0`, 워치독 `--workers 1` — C2-1·C2-3 은 현재 운영에서 잠재 상태.
+- [~23:17(추정)][developer/claude Opus — 메인 세션] **Codex C2 4건 반영(채택 판정은 Reviewer 대기).** 운영 사실 확인(비밀 아닌 설정만): M4 `RESPONSE_CACHE_TTL=0`, 워치독 `--workers 1` — C2-1·C2-3 은 현재 운영에서 잠재 상태.
   - C2-1: `kbgen:<name>` 세대 카운터 — 생성·삭제·upsert·point 삭제·필터 삭제가 끝난 뒤 INCR, 검색 캐시 키에 세대 포함(캐시 켜졌을 때만 조회). 삭제 때도 세대 키 보존.
   - C2-2: upsert 가 Qdrant 쓰기 직전 메타 재조회 — `created_at` 이 바뀌었거나 미저장으로 바뀌었으면 409 `CollectionChanged`(쓰지 않음).
   - C2-3: 키 경로 생성에 관리 범위별 Redis 잠금(`kb:manage-create:<sha12(정렬된 범위)>`, SET NX EX 120, 토큰 비교 후 해제). 잠겨 있으면 409(재시도).
@@ -157,7 +157,7 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
   - 참고(차단 아님): 캐시 꺼짐에서도 upsert·삭제가 이제 Redis `HGETALL`(재확인)+`INCR` 를 추가로 호출하고 `kbgen:*` 키가 컬렉션마다 남는다(삭제 후에도). Qdrant 쓰기 성공 뒤 `INCR` 가 실패하면 클라이언트는 500 을 받지만 데이터는 쓰여 있다(id 지정 upsert 는 재시도해도 멱등). 기존에도 Redis 가 필수 의존이라 수용.
   - 확인 못 한 것: 실제 Qdrant 서버의 int64 경계 거동, 실 Redis 에서의 `SET NX EX`+동시성 재현(시험은 fake_redis·순차 호출), 운영 TTL>0 에서의 실부하.
   - high_risk_areas(QA): ① `app/routes/kb.py` 생성 잠금 — 같은 범위 동시 2요청에서 하나만 통과·나머지 409, 실패 후 재시도 가능(잠금 잔류 없음) ② `app/routes/kb.py` `kb_search`+`app/kb.py` 세대 — TTL>0 에서 upsert(`store_text:false` 덮기)·삭제 뒤 옛 text 미노출, TTL=0 에서 기존 검색 응답 불변 ③ `app/kb.py` `_build_qdrant_filter` strict — int64 경계(2**63-1 정상, 2**63 400)·1e400.
-- [00:3x][claude/leader] REV-014-3 수용: Codex 4건 채택(C2-2 는 부분 해소 — 재확인~쓰기 await 1회 창 수용). **정정**: 앞 developer 항목의 "C2-3 은 운영에서 잠재" 는 틀렸다 — `--workers 1` 이어도 개수 확인~생성 사이 await 에서 이벤트 루프가 끼어들어 경합이 실제로 가능했다(Reviewer 지적). Low N1(잠금 해제 GET→DEL 비원자)·N2(잠금 TTL 120초 vs 생성 최악 소요 — 임베딩 읽기 60초 + Qdrant 30초 < 120초)·N3(겹치는 범위의 서로 다른 키는 상한이 근사) 수용, 남은 위험에 기록. → Tester 배정.
+- [~23:24(추정)][claude/leader] REV-014-3 수용: Codex 4건 채택(C2-2 는 부분 해소 — 재확인~쓰기 await 1회 창 수용). **정정**: 앞 developer 항목의 "C2-3 은 운영에서 잠재" 는 틀렸다 — `--workers 1` 이어도 개수 확인~생성 사이 await 에서 이벤트 루프가 끼어들어 경합이 실제로 가능했다(Reviewer 지적). Low N1(잠금 해제 GET→DEL 비원자)·N2(잠금 TTL 120초 vs 생성 최악 소요 — 임베딩 읽기 60초 + Qdrant 30초 < 120초)·N3(겹치는 범위의 서로 다른 키는 상한이 근사) 수용, 남은 위험에 기록. → Tester 배정.
 - [23:30][tester/claude Haiku] **판정 PASS (항목 7개 전부 PASS · 결함 0건 · Critical 0 · High 0 · Medium 0 · Low 1 관찰).** 작업 트리(커밋 전, 50ead1f 기준 미커밋 변경) 그대로 실행. 저장소 소스·테스트 파일 수정 없음. 실행 기기 M2, M4·Ubuntu 접속·`.env` 열람 없음.
   - (1) 전체 회귀 **789 passed · 1 skipped**(58.7초) — 기대값과 일치.
   - (2) KB 사용처 회귀 `test_kb test_kb_filter test_kb_scope test_chat test_analyze test_admin test_qa_task006 test_cache` **107 passed**. 참고로 `tests/test_kb_manage.py` 단독 **63 passed**.
@@ -170,4 +170,12 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2-b 한국어 혼합 검색(결정 
   - **재현 절차(관찰 1)**: 관리 키로 컬렉션 생성 뒤 `POST /v1/kb/<c>/upsert` 본문 `{"items":[{"id":"doc-1","text":"x"}]}` → 실 서버 거동 확인 필요.
   - **시험 범위 한계**: 실 Qdrant HTTP 경로 인코딩·int64 경계의 서버 측 거동·실 Redis 의 `SET NX EX` 경합은 in-memory·fakeredis 라 미검증(reviewer 의 확인 못 한 목록과 동일). 탐침은 순차 실행 확인 수준이며 운영 TTL>0 실부하는 미검증.
   - 탐침 파일 보관: `/private/tmp/claude-501/-Volumes-homes-brownjeon-project-TheSecondBrain/67cec99d-d38c-409d-bbaf-2f38b74395b4/scratchpad/qa-014/test_probe_concurrency.py`, `…/qa-014/test_probe_rest.py` (저장소 밖, 재실행은 `PYTHONPATH=<repo> python -m pytest -p tests.conftest -o asyncio_mode=auto --rootdir=<scratchpad/qa-014> <파일>`).
-- [00:5x][claude/leader] Tester PASS 수신(7/7, 결함 0). 관찰 1(비 UUID id → 처리 안 된 예외, 기존 동작·범위 밖)은 TheSecondBrain 통지에 "point id 는 UUID" 로 계약 명시. 커밋 범위: 이 task 파일 14개(로드맵은 이 줄 하나만 인덱스에 — 다른 세션의 미커밋 보류 표시는 건드리지 않음). 사용자 상시 지시(2026-11-20, 세컨드브레인 하위 작업 무승인·기록)에 따라 사전 고지 후 push = 운영 배포.
+- [~23:31(추정)][claude/leader] Tester PASS 수신(7/7, 결함 0). 관찰 1(비 UUID id → 처리 안 된 예외, 기존 동작·범위 밖)은 TheSecondBrain 통지에 "point id 는 UUID" 로 계약 명시. 커밋 범위: 이 task 파일 14개(로드맵은 이 줄 하나만 인덱스에 — 다른 세션의 미커밋 보류 표시는 건드리지 않음). 사용자 상시 지시(2026-11-20, 세컨드브레인 하위 작업 무승인·기록)에 따라 사전 고지 후 push = 운영 배포.
+- [23:36][claude/leader] **시각 정정**: 이 이력서의 메인 세션 항목 시각(처음 22:5x·23:1x·23:4x·23:5x·00:1x·00:3x·00:5x 로 적은 것)은 시계를 확인하지 않은 추정값이라 틀렸다. 실제 기준점(`date`·배포 로그): Codex C2 시작 14:09Z=23:09, push 23:32:34, 배포 `>>> OK` 14:33Z=23:33. 그 기준으로 `~HH:MM(추정)` 으로 고쳤다. 다른 역할이 쓴 시각은 손대지 않았다.
+- [23:33~23:35][claude/leader] **운영 반영 1차** — push `674f888..cb769c4`(23:32:34, 함께 나간 커밋: task-013 기록 3개 `649bc45`·`52875ee`·`50ead1f`). webhook `>>> OK sha=cb769c409b02 port=8000`(14:33:12~27Z, exit=0) + `>>> OCR OK … port=8300`. `/health` ok · `/health/deep` ollama·redis·qdrant true · M4 클론 `cb769c4` · uvicorn(8000) 1개 · 8001 리슨 0. 경고: qdrant-client 1.18.0 ↔ 서버 1.12.4 버전 불일치 UserWarning(기존부터, 이번 변경과 무관).
+  - **키 2개 발급(값 무출력)**: M4 에서 `.env` 의 관리자 토큰을 변수로만 읽어(curl 헤더는 프로세스 치환 파일로, argv 에 안 실림) `POST 127.0.0.1:8000/admin/keys` → 응답 형식 검증 후 키만 표준 출력 → 호출 측 0600 파일. `thesecondbrain-kb-dev`(`["secondbrain.dev.*"]`, manage) → M2 `~/.config/thesecondbrain/kb-api-key-dev`(0600, 46B, `mk_`) · `thesecondbrain-kb-prod`(`["secondbrain.prod.*"]`, manage) → Ubuntu `~/.config/thesecondbrain/kb-api-key-prod`(0600, 46B, `mk_`). `.env` 에는 쓰지 않았다(사용자가 옮김).
+  - **운영 연기 시험(dev 키, M2→M4 :8000, 실 Qdrant 1.12.4)** 17/17 PASS: 목록 자기 접두사만 · prod·news 접두사 생성 403 · 기존 news.macro 삭제·검색 403 · 시험 컬렉션(store_text=false, bge-m3 1024차원) 생성 · upsert 200 · id 없음 422 · store_text=true 409 · 검색 hit 키 {id,score,metadata}·본문 문자열 없음 · 다른 project_id 필터 0건 · 빈 필터 400 · **필터 삭제 deleted=1(실서버 count+FilterSelector)** · 남은 point 1 · int64 밖 400 · 컬렉션 삭제 · 삭제 뒤 404. 별도로 시험 컬렉션 하나 더 만들어 **M4 loopback Qdrant scroll 로 payload 키 = `metadata` 만, 본문 문자열 없음** 확인 후 삭제. prod 키(Ubuntu→M4 실제 경로) 5/5 PASS(목록·범위 밖 403 만, 컬렉션 생성 없음).
+  - **발견 결함**: 운영 stderr/stdout 에 `kb.manage` 감사 줄 **0건** — `:8000` 앱은 `app.*` 로거 출력 설정이 없어 INFO 가 버려진다(시험 caplog 는 이를 못 잡음). 수정: 전용 로거 `app.kb.audit` 에 stderr 핸들러 직접 부착 + 시험 1건(전역 설정 없이 출력·관리자 경로 무기록·키 원문 없음). 전체 **790 passed · 1 skipped**. → Reviewer delta → Tester 지점 확인 → 재배포.
+
+- [2026-11-20 23:39][reviewer/claude Sonnet] REV-014-4 감사 로거 delta 재검증 — **PASS-with-Minor**. 전체 시험 790 passed·1 skipped(58.9s). (1) 전역 logging 설정 없는 새 프로세스에서 `_audit_manage` 호출 시 stderr 로 `asctime INFO kb.manage op=… key_id=… project=…` 줄이 실제 출력됨(직접 실행 확인). uvicorn 기본 dictConfig 는 `disable_existing_loggers=False` 라 기동 후에도 유지(코드 기억 기반, 운영 미실측 — 배포 뒤 로그 1건 확인 필요). (2) extra 는 호출부 3곳 모두 store_text(bool)·force(bool)·deleted(int)뿐, 키 원문·본문·필터 값 없음; 나머지 필드는 collection·key_id(해시)·project. (3) `reload` 2회 뒤에도 핸들러 1개(`if not handlers` 가드 유효). 루트 로거를 나중에 basicConfig 하면 같은 줄이 한 번 더 찍힘(실측: 루트 포맷 `INFO:app.kb.audit:…`) — 현재 앱에 루트 설정 없고 감사 목적상 중복은 무해, 저위험 Minor(m1: 필요 시 `propagate=False` 로 바꾸되 caplog 시험이 깨지므로 시험 수정 동반). (4) 다른 로거·라우트 영향 없음: 변경은 `app.kb.audit` 한 로거, 기존 `logger` 다른 사용처 없음. (5) 새 시험은 수정 전 코드에서 실패해야 함(감사 로거에 핸들러·INFO 레벨 없음 → 첫 assert 실패, 논리 확인; 파일 수정 금지라 실제 되돌려 실행은 안 함). Minor m2: 신규 시험은 `handlers[0]`·`setStream` 에 의존해 핸들러 구성이 바뀌면 깨짐(경미).
+- [23:39][claude/leader] REV-014-4 수용(m1 루트 설정 시 중복 가능·m2 시험의 핸들러 구성 의존 — 낮음). QA 지점 확인은 **재배포 뒤 운영 stderr 감사 줄 실측으로 대신**한다(Tester 미소환 — 수정 지점이 운영 로깅 경로라 로컬 재실행은 Reviewer 실행과 중복). 사전 고지 후 2차 push.
