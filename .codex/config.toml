@@ -1,0 +1,6 @@
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+AI_API_BASE = "http://192.168.219.100:8000"
+PYTEST_ADDOPTS = "-q"

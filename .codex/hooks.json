@@ -1,4 +1,4 @@
-﻿{
+{
     "description":  "Agent Vault lifecycle hooks for home-m4-api.",
     "hooks":  {
                   "SessionStart":  [
@@ -38,7 +38,19 @@
                                                          }
                                                      ],
                                            "matcher":  ""
-                                       }
+                                       },
+      {
+        "hooks": [
+          {
+            "timeout": 15,
+            "type": "command",
+            "command": "bash -lc 'd=\"$PWD\"; while [ \"$d\" != / ] && [ ! -d \"$d/agent-vault\" ]; do d=$(dirname \"$d\"); done; s=\"$(dirname \"$d\")/.claude/hooks/roadmap-gate/check.sh\"; [ -d \"$d/agent-vault\" ] && [ -f \"$s\" ] && exec bash \"$s\" --tool codex || exit 0'",
+            "commandWindows": "cmd.exe /D /C exit 0"
+          }
+        ],
+        "matcher": ""
+      }
+    
                                    ],
                   "Stop":  [
                                {
@@ -51,7 +63,19 @@
                                                  }
                                              ],
                                    "matcher":  ""
-                               }
+                               },
+      {
+        "hooks": [
+          {
+            "timeout": 15,
+            "type": "command",
+            "command": "bash -lc 'd=\"$PWD\"; while [ \"$d\" != / ] && [ ! -d \"$d/agent-vault\" ]; do d=$(dirname \"$d\"); done; s=\"$(dirname \"$d\")/.claude/hooks/roadmap-gate/check.sh\"; [ -d \"$d/agent-vault\" ] && [ -f \"$s\" ] && exec bash \"$s\" --tool codex || exit 0'",
+            "commandWindows": "cmd.exe /D /C exit 0"
+          }
+        ],
+        "matcher": ""
+      }
+    
                            ]
               }
 }
