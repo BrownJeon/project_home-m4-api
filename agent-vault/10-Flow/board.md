@@ -11,7 +11,7 @@ tags:
 
 ## Doing
 
-- [[task-013-ocr-image-endpoint]] — OCR 전용 진입점 운영 반영(c90bc3e, TLS :8300, 실제 경로 13장 178/199). 남은 것: nginx `/v1/ocr/` 차단(사용자 sudo)
+- [[task-013-ocr-image-endpoint]] — OCR 전용 진입점 운영 반영(c90bc3e, TLS :8300, 실제 경로 13장 178/199). 674f888 배포로 OCR 배포 단계 실동작 확인. 남은 것: nginx `/v1/ocr/` 차단(사용자 sudo, '나중에' 2026-11-20)
 
 
 

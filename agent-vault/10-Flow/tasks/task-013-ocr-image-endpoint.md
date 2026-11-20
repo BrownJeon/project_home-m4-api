@@ -418,3 +418,15 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
 - 상태 기록: C2 Codex 검토 `실패(snapshot_modified)`. 지적 5건은 참고용이며 "검토 완료"로 쓰지 않는다. 다시 실행할지는 사용자·Leader 가 정한다. 호출 2/4 사용.
 
 ## 최종 요약
+
+### [task-013] TheSecondBrain 용 이미지 OCR 엔드포인트 (M4 Apple Vision, TLS 8300)
+
+- **상태**: 운영 중. 완료 기준 중 **외부 nginx `/v1/ocr/` 차단 1건만 사용자 sudo 대기**(2026-11-20 21:2x 사용자 "나중에 할게"). 그 외 완료 기준 충족.
+- **무엇이 바뀌었나**: TheSecondBrain 서버가 `https://192.168.219.100:8300/v1/ocr/image` 로 이미지 1장을 보내면 줄별 글자·신뢰도·위치(왼쪽 위 원점)와 엔진 지문을 받는다. 기존 `:8000` 게이트웨이에는 OCR 경로가 없다(404). 계약 v1 대비 추가: 408 `ocr_upload_timeout`, 403 `ocr_forbidden_origin`, `X-Request-Id` 필수, `/health/deep` 은 OCR 진입점(:8300)에 있음.
+- **배포**: `c90bc3e`(코드, 20:34 KST, `>>> OK … port=8000`) → `674f888`(기록, 21:15 KST, `>>> OK … port=8000` + `>>> OCR OK … port=8300`). 같은 배포에 실린 다른 작업 없음. 이후 기록 커밋은 로컬에만(기록만 바뀐 커밋은 따로 push 안 함). 운영 변경: M4 OCR 인증서(만료 2029-02-22)·Ubuntu 배포 스크립트 OCR 단계·M4 워치독 OCR 감시·OCR 전용 키(Ubuntu `~/.config/thesecondbrain/ocr-api-key`, 0600)·OCR 서버 첫 기동. 되돌리기 `docs/ocr-ops-patches.md`.
+- **AI 가 검증한 것**: 시험 726 통과·1 생략 · Reviewer PASS-with-Minor 2회 · Tester PASS · 실제 경로(Ubuntu→M4) 공개 13장 178/199·CER 3.39%(P0-3 기준과 장별 동일), 서버 처리 208~411ms · 고정 인증서만 검증 성공, 평문·시스템 CA·TLS1.1 실패 · no-store · 요청 중 디스크에 이미지·결과 파일 0(Metal 셰이더 캐시 색인 갱신만 관찰) · 충돌 보고서에 글자·이미지 흔적 0 · 로그에 글자 0 · 키 서버 자격 파일 부재 · 워치독 34초 자동 복구 · 배포 스크립트 OCR 단계 실동작.
+- **AI 가 못 한 것**: 외부 경로 차단 확인(nginx 미반영) · `/v1/chat` 1건·소비 프로젝트 동작 확인(키 필요, `:8000` 코드 변경 없음) · Codex C2 는 래퍼 snapshot_modified 로 incomplete(지적 5건은 Reviewer 가 판정·반영, 재실행 안 함).
+- **👉 사용자가 확인할 것**: Ubuntu 셸에서 nginx 단계별 명령(백업 → `location ^~ /v1/ocr/ { return 404; }` 를 `location /` 위에 삽입 → `nginx -t` → reload) 실행 뒤 알려 주면 외부 호출 404 확인 후 이 task 를 done 으로 닫는다.
+- **👉 사용자가 결정할 것**: 후속 — M4 pf 허용 목록(같은 망 기기의 OCR 약 2분 응답 불능 위험) · nginx `api.` 프록시 대상 옛 IP(.163) 정정 여부(외부 게이트웨이 경로가 지금 끊겨 있음, task-013 과 별개) · 무중단 인증서 교체(`--stage`).
+- **남은 일**: ⑧ nginx 차단, 그 뒤 status done·roadmap `/v1/ocr` 체크.
+- **이슈·위험**: 무요청 TCP 연결 시간 제한 없음(수용) · Redis 장애 시 평문 500(기존 공통 동작) · 인증서 교체 때 짧은 OCR 중단 · OCR 키로 `:8000` 다른 기능 호출 가능(계약 §3-3, KB 컬렉션은 막음).
