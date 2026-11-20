@@ -101,13 +101,14 @@ curl -sX POST http://192.168.219.100:8000/admin/keys \
 - 개인 권한 누적: `.claude/settings.local.json` (gitignore) — 권한 승인 자동 기록
 
 ## 현재 미해결
+- **[task-014 발견, 미착수]** `/v1/chat` 의 `kb_collections` 는 키 `allowed_collections` 를 **검사하지 않는다**(analyze 는 검사). 어떤 키든 다른 프로젝트 컬렉션 본문을 채팅 문맥으로 끌어올 수 있다. 고치면 범위 밖 컬렉션을 쓰던 기존 호출이 깨질 수 있어 영향 조사 뒤 별도 task. 상세: [[task-014-kb-scoped-manage-store-text]] 「발견한 기존 결함」
 - **[task-013, 구현 완료·운영 미반영]** TheSecondBrain 용 OCR 전용 진입점(`app/ocr_main.py`·`app/ocr_server.py`, TLS :8300, Swift 도우미 `tools/ocr-helper/`) — 코드·시험만 있다. 인증서 생성·도우미 컴파일·배포 스크립트/워치독 연결·nginx 차단·키 발급·M4 실측은 사용자 승인 뒤. 상세: [[task-013-ocr-image-endpoint]] · `docs/local-llm.md §12`
 - **[task-002, 배포 대기]** Ollama 타임아웃 계층화 + 504 구분 변경분이 **작업 트리에만 있다**(commit/push 안 함 — push 가 곧 공유 운영서버 자동배포라 사용자 승인 필요). 상세·배포 절차: [[task-002-ollama-timeout-504]]
 - **[task-002 R4 부산물, 사용자 액션 필요]** `~/services/home-m4-api/data/trainset/trainset-2026-04-27.jsonl` 이 **구동 서비스에서 안 보인다** — 구동 cwd 가 `~/home-m4-api-run` 이라 `./data/trainset` 이 다른 곳으로 풀린다. 파일 이동 필요
 - **[task-002 R4 부산물, 사용자 액션 필요]** `docs/local-llm.md §9.6.1` 이 적은 **Qdrant 자동 snapshot 백업 cron 이 M4 에 등록돼 있지 않다.** KB 벡터 자동 백업이 실제로 안 돌고 있음
 - **[미조사]** `/v1/news/fetch` 발 `redis.ConnectionError` 497건 + `FileNotFoundError` 497건이 `~/ai-api-local-logs/stderr.log` 에 누적. 현재 `/health/deep` 은 redis ok — 과거 구간 이슈로 추정되나 원인 미확인
 - M4에서 Qdrant 컨테이너 실 기동 검증 미완료 (B-7 검증 §6)
-- KB 권한 분리(키별 collection scope) 미구현 — 1차는 모든 키 모든 collection 접근 (B-7 위험·미해결)
+- KB 권한 분리: 키별 collection scope 는 B-7 Phase 1.5 에서 구현됨(`allowed_collections`), 관리 키의 접두사 안 컬렉션 생성·삭제는 task-014(`manage_collections`). 남은 구멍은 위 `/v1/chat` 범위 미검사
 - 클라이언트(tradinginvest/stockinvest) 연동 미시작 (B-4) — `ai-client.ts` 에 KB 함수 추가 필요
 - prompt-engineer 회귀 테스트 미작성 (D 옵션)
 - 운영 보강(`/metrics`, 구조화 로깅, nginx+Authelia) 미진행 (B-5)

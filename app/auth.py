@@ -8,7 +8,14 @@ from redis.exceptions import RedisError
 
 from .config import get_settings
 from .ratelimit import check_rate_limit
-from .store import collection_in_scope, get_api_key, incr_observer_rate, incr_usage, key_id_of
+from .store import (
+    collection_in_manage_scope,
+    collection_in_scope,
+    get_api_key,
+    incr_observer_rate,
+    incr_usage,
+    key_id_of,
+)
 
 # 관측 토큰 분당 상한 — 토큰이 새도 게이트웨이에 걸 수 있는 조회 부하를 묶어 둔다.
 # TheAdmin 은 1분 주기 수집이라 60 이면 여유가 크다.
@@ -72,6 +79,57 @@ def require_admin(
         raise HTTPException(status_code=503, detail="ADMIN_TOKEN not configured")
     if not _token_equals(x_admin_token, expected):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="invalid admin token")
+
+
+async def require_kb_manager(
+    request: Request,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> dict:
+    """KB 컬렉션 관리(생성·삭제·필터 삭제) 인증 — task-014.
+
+    - `X-Admin-Token` 헤더가 있으면 관리자 검사만 한다(현행 동작, 잘못된 토큰 403).
+    - 없고 `X-API-Key` 가 있으면 키 인증 뒤 `manage_collections` 플래그를 본다(없으면 403).
+      무효·회수된 키도 403(자격 없음 기준선과 같게), 분당·일 상한 초과는 429.
+      컬렉션 이름이 키의 접두사 범위 안인지는 이름을 아는 핸들러가 `assert_manage_scope` 로 검사한다.
+    - 둘 다 없으면 현행 `require_admin` 과 같은 응답(503 미설정 / 403).
+    반환: {"actor": "admin"} 또는 {"actor": "key", ...키 정보}.
+    """
+    if x_admin_token is not None:
+        require_admin(x_admin_token)
+        return {"actor": "admin"}
+    if x_api_key is not None:
+        try:
+            info = await require_api_key(request, x_api_key)
+        except HTTPException as exc:
+            # 관리 라우트의 거부는 자격 없음과 같은 403 으로 통일한다 — 원래 관리자 전용이던 라우트라
+            # 무효·회수된 키가 401 로 갈리면 "자격 없음 = 기준선" 불변식(test_qa_task006)이 깨진다.
+            # 429(Retry-After)·503 등 인증 실패가 아닌 응답은 그대로 올린다.
+            if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="invalid admin token or api key",
+                ) from exc
+            raise
+        if not info.get("manage_collections"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="api key not allowed to manage collections",
+            )
+        return {"actor": "key", "key_id": key_id_of(x_api_key), **info}
+    require_admin(None)  # 503 또는 403 을 올린다
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="invalid admin token")
+
+
+def assert_manage_scope(actor: dict, collection: str) -> None:
+    """관리 대상 컬렉션이 키의 접두사 범위 안인지 — 관리자는 통과. 위반 403."""
+    if actor.get("actor") == "admin":
+        return
+    if not collection_in_manage_scope(collection, actor.get("allowed_collections") or []):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"api key not allowed to manage collection '{collection}'",
+        )
 
 
 async def require_observer(

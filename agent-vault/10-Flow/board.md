@@ -11,6 +11,8 @@ tags:
 
 ## Doing
 
+- [[task-014-kb-scoped-manage-store-text]] — TheSecondBrain 의미 검색용 KB 변경: 관리 키의 접두사 컬렉션 생성·삭제(R1)·본문 미저장 upsert(R2)·메타 필터 삭제(R3) + 전용 키 2개(dev·prod)
+
 
 
 

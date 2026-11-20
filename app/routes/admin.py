@@ -9,13 +9,14 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ..auth import require_admin
 from ..store import (
     create_api_key,
     disable_api_key,
     get_usage,
+    is_manage_prefix_scope,
     list_api_keys,
 )
 
@@ -29,6 +30,20 @@ class CreateKeyRequest(BaseModel):
     # 컬렉션 scope. 미지정 또는 ["*"] 이면 전체 허용 (하위호환).
     # 예: ["news.*", "signals.tradinginvest"] → news.* prefix + 정확 매치
     allowed_collections: list[str] | None = Field(default=None, max_length=20)
+    # task-014: true 면 관리자 토큰 없이 자기 접두사 범위 안에서 KB 컬렉션 생성·삭제·필터 삭제.
+    # 기본 false — 기존 발급 방식·기존 키 권한 불변.
+    manage_collections: bool = False
+
+    @model_validator(mode="after")
+    def _manage_requires_prefix_scopes(self):
+        if self.manage_collections:
+            scopes = self.allowed_collections or []
+            if not scopes or not all(is_manage_prefix_scope(sc) for sc in scopes):
+                raise ValueError(
+                    "manage_collections=true requires allowed_collections made only of "
+                    "'<prefix>.*' scopes (no '*' or exact names)"
+                )
+        return self
 
 
 @router.post("/admin/keys", dependencies=[Depends(require_admin)])
@@ -37,6 +52,7 @@ async def admin_create_key(req: CreateKeyRequest):
     return await create_api_key(
         project=req.project, rpm=req.rpm, rpd=req.rpd,
         allowed_collections=req.allowed_collections,
+        manage_collections=req.manage_collections,
     )
 
 

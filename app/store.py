@@ -1,7 +1,8 @@
 """Redis 연결 + API key·rate limit 영속 데이터.
 
 키 스키마:
-  apikey:<key_value>   → hash {project, created_at, rpm, rpd, disabled, allowed_collections, key_id}
+  apikey:<key_value>   → hash {project, created_at, rpm, rpd, disabled, allowed_collections, key_id,
+                                manage_collections}
   apikey:index         → set of all keys (관리용)
   rl:min:<key>:<minute_bucket> → counter (TTL 90s)
   rl:day:<key>:<day>           → counter (TTL 25h)
@@ -16,6 +17,12 @@ allowed_collections 정책 (B-7 Phase 1.5):
 - 빈 문자열 또는 "*"  → 모든 컬렉션 허용 (하위호환, default)
 - "news.*,signals.tradinginvest" → comma 구분, prefix wildcard 지원
 - 매칭: 와일드카드 "*", prefix "<x>.*", exact 매치
+
+manage_collections (task-014):
+- "1" 이면 관리자 토큰 없이 **자기 접두사 범위 안에서만** KB 컬렉션 생성·삭제·필터 삭제 가능.
+- 필드가 없거나 "0" 이면 불가(기존 키 전부) — 기존 키의 권한은 넓어지지 않는다.
+- 발급 때 켜려면 allowed_collections 가 전부 "<접두사>.*" 꼴이어야 한다(admin 라우트가 검증).
+  "*"·정확 이름 범위는 관리 권한을 주지 않는다(collection_in_manage_scope).
 """
 from __future__ import annotations
 
@@ -52,6 +59,7 @@ async def create_api_key(
     rpm: Optional[int] = None,
     rpd: Optional[int] = None,
     allowed_collections: Optional[list[str]] = None,
+    manage_collections: bool = False,
 ) -> dict:
     s = get_settings()
     r = get_redis()
@@ -67,12 +75,13 @@ async def create_api_key(
         "disabled": "0",
         "allowed_collections": json.dumps(scopes, ensure_ascii=False),
         "key_id": key_id_of(key),
+        "manage_collections": "1" if manage_collections else "0",
     }
     pipe = r.pipeline()
     pipe.hset(f"apikey:{key}", mapping=payload)
     pipe.sadd("apikey:index", key)
     await pipe.execute()
-    return {
+    out = {
         "key": key,
         "project": project,
         "created_at": now,
@@ -81,6 +90,10 @@ async def create_api_key(
         "disabled": "0",
         "allowed_collections": scopes,
     }
+    # 관리 키일 때만 필드를 보탠다 — 일반 키 발급 응답 형태는 그대로(test_admin_outputs_unchanged_by_key_id).
+    if manage_collections:
+        out["manage_collections"] = True
+    return out
 
 
 async def get_api_key(key: str) -> Optional[dict]:
@@ -102,6 +115,8 @@ async def get_api_key(key: str) -> Optional[dict]:
         "rpd": int(data.get("rpd", "0") or 0),
         "disabled": data.get("disabled", "0") == "1",
         "allowed_collections": scopes,
+        # 필드 없음(task-014 이전 발급 키) = 관리 권한 없음
+        "manage_collections": data.get("manage_collections", "0") == "1",
     }
 
 
@@ -125,6 +140,32 @@ def collection_in_scope(collection: str, allowed: list[str]) -> bool:
     return False
 
 
+def is_manage_prefix_scope(scope: str) -> bool:
+    """관리 권한을 줄 수 있는 범위인가 — "<접두사>.*" 꼴이고 접두사가 비어 있지 않다.
+
+    "*"·".*"·정확 이름은 False. 접두사 문자는 컬렉션 이름 규칙과 같아야 한다.
+    """
+    if not scope.endswith(".*") or len(scope) <= 2:
+        return False
+    prefix = scope[:-2]
+    return all(c.isascii() and (c.isalnum() or c in "_.-") for c in prefix)
+
+
+def collection_in_manage_scope(collection: str, allowed: list[str]) -> bool:
+    """키가 이 컬렉션을 **관리**(생성·삭제·필터 삭제)할 수 있는 범위인가.
+
+    접근 범위(collection_in_scope)보다 좁다: "*"·정확 이름은 관리 근거가 되지 않고,
+    접두사 범위 안이면서 접두사보다 긴 이름만 허용한다("secondbrain.dev." 자체는 불가).
+    """
+    for scope in allowed:
+        if not is_manage_prefix_scope(scope):
+            continue
+        prefix = scope[:-1]  # "secondbrain.dev." — 마지막 '*' 만 제거
+        if collection.startswith(prefix) and len(collection) > len(prefix):
+            return True
+    return False
+
+
 async def disable_api_key(key: str) -> bool:
     r = get_redis()
     if not await r.exists(f"apikey:{key}"):
@@ -141,7 +182,11 @@ async def list_api_keys() -> list[dict]:
         info = await get_api_key(k)
         if info is not None:
             # 키 값은 일부만 노출 (전체 노출은 보안 위험)
-            out.append({"key_preview": k[:8] + "..." + k[-4:], **info})
+            row = {"key_preview": k[:8] + "..." + k[-4:], **info}
+            # 관리 키만 manage_collections 를 보인다 — 일반 키 목록 형태는 그대로(task-014).
+            if not row.get("manage_collections"):
+                row.pop("manage_collections", None)
+            out.append(row)
     return out
 
 

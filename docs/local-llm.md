@@ -362,7 +362,7 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 
 #### 수동 (Phase 1)
 ```
-1. (관리자 1회) POST /v1/kb/collections {name, model?}      # admin token 필요
+1. (관리자 1회) POST /v1/kb/collections {name, model?}      # admin token 필요 (관리 키는 자기 접두사 안에서 직접 — §9.9)
 2. (앱) POST   /v1/kb/{collection}/upsert {items[]}          # 비동기로 KB 적재
 3. (앱) POST   /v1/kb/{collection}/search {query, top_k?}    # 분석 직전에 컨텍스트 검색
 4. (앱) → 검색 결과 hits 를 prompt 의 context 에 주입 → /v1/analyze/* 호출
@@ -510,6 +510,71 @@ Qdrant snapshot에는 Redis의 `kbcoll:*`·`kbindex` collection 메타와 `apike
 - KB payload `metadata` 에 `source_url`·`guid`·`feed_host` 가 값이 있을 때만 추가된다. 포인트 ID(본문 sha256)는 그대로라 같은 본문은 여전히 한 포인트이고, **재적재하면 payload 전체(`ingested_at` 포함)가 교체된다** — 최초 관측 시각의 영구 보존은 호출자(StockInvest `ci_raw_item`)의 책임이다.
 - **호출자 주의**: ① `peek` 응답의 `upserted: 0` 을 수집 실패·0건으로 해석하지 않는다(StockInvest T-106 수집 0건 감시에 넘기지 않음). ② `items[].link`·`title`·`guid` 는 **신뢰할 수 없는 외부 데이터**다 — 이 게이트웨이는 링크로 요청을 보내지 않으며, 제어문자·유니코드 서식 문자(U+200B~200F·2028~202E·2060~2064·FEFF)는 걸러내지 않으므로 화면·알림에 싣기 전에 호출자가 정제한다.
 - 피드 하나가 실패해도 나머지로 계속하고 `sources[].error` 에 분류어만 싣는다. 전부 실패하면 두 모드 모두 502.
+
+### 9.9 범위 키의 컬렉션 관리 · 본문 미저장 · 필터 삭제 (task-014, 2026-11-20)
+
+TheSecondBrain(세컨드브레인) S2-b 의미 검색용으로 넣은 **가산 변경**이다. 기본값은 모두 이전 동작 그대로라
+VoiceVault·news.*·analyze·chat 등 기존 사용처의 요청·응답은 바뀌지 않는다(시험 726건 회귀 0 + 신규 45건).
+
+**1) 관리 키 발급** — `POST /admin/keys` 에 `manage_collections: bool`(기본 `false`).
+
+- `true` 면 `allowed_collections` 가 비어 있지 않고 **전부 `<접두사>.*` 꼴**이어야 한다(`*`·정확 이름 섞이면 422).
+- 응답·`GET /admin/keys` 목록에는 관리 키일 때만 `"manage_collections": true` 가 붙는다(일반 키 형태 불변).
+- 플래그 없는 기존 키(전체 허용·접두사·정확 이름)는 관리 권한이 **생기지 않는다**.
+
+**2) 컬렉션 생성·삭제** — `POST /v1/kb/collections`, `DELETE /v1/kb/collections/{name}[?force=true]`
+
+| 인증 | 동작 |
+|---|---|
+| `X-Admin-Token` 헤더가 있음 | 관리자 검사만(현행). 잘못된 토큰이면 같이 온 키와 무관하게 403 |
+| 없고 `X-API-Key` 가 있음 | 키 인증 → `manage_collections` 확인 → 이름이 키의 `<접두사>.` 로 시작하고 접두사보다 긴지 확인 |
+| 둘 다 없음 | 현행 그대로(403, `ADMIN_TOKEN` 미설정이면 503) |
+
+관리 키 경로의 응답:
+
+| 상황 | 코드 |
+|---|---|
+| 무효·회수된 키 / 플래그 없는 키 / 접두사 밖 이름(존재 여부와 무관) / 접두사 자체(`secondbrain.dev.`) | 403 |
+| 분당·일 상한 초과 | 429(`Retry-After`) |
+| `model` 이 `null`·`bge-m3`(`KB_DEFAULT_EMBED_MODEL`)·`nomic-embed-text`(`OLLAMA_DEFAULT_EMBED_MODEL`) 밖 | 400 |
+| 이미 있음 / 고아(메타 없이 Qdrant 에만) / 키의 관리 접두사 안 컬렉션 100개 도달 / 같은 관리 범위의 다른 생성이 진행 중(재시도) | 409 |
+| 삭제 대상이 접두사 안인데 없음 | 404 |
+
+- 생성 본문에 `store_text: bool`(기본 `true`) 추가. `false` 면 그 컬렉션은 **본문을 저장하지 않는다**(생성 후 변경 불가). 응답에 `store_text` 추가.
+- 고아 정리 `?force=true` 도 접두사 안이면 관리 키로 가능하다.
+- 감사 로그(키 경로만): `kb.manage op=create|delete|delete_by_filter collection=… actor=key key_id=<12자> project=…` — 키 원문·본문·필터 값은 남기지 않는다.
+
+**3) upsert 본문 미저장** — `POST /v1/kb/{c}/upsert` 에 `store_text: bool | null`(기본 `null` = 컬렉션 설정).
+
+- 실효값이 `false` 면 Qdrant payload 는 `{"metadata": …}` 만(벡터 + 메타). **모든 item 에 `id`(UUID 또는 부호 없는 정수) 필수** — 빠지면 422(임베딩 호출 전에 거부). 기본 id 가 본문 sha256 이라 짧은 본문은 id 로 역추정될 수 있어서다.
+- `store_text=false` 컬렉션에 `store_text: true` 를 보내면 409(아무것도 저장하지 않음).
+- 임베딩하는 동안 같은 이름 컬렉션이 삭제·재생성되면(쓰기 직전 `created_at` 재확인) 쓰지 않고 409 `…was recreated during upsert; retry`.
+- 응답에 실효값 `store_text` 추가: `{"upserted": n, "ids": […], "store_text": false}`.
+
+**4) 검색 응답** — `POST /v1/kb/{c}/search` 의 hit 은 컬렉션이 `store_text=false` 이거나 그 point 를 본문 없이 올렸으면 **`text` 키를 생략**한다: `{"id", "score", "metadata"}`. 기존 컬렉션은 모든 point 에 text 가 있어 그대로다. `GET /v1/kb/collections`·`/stats` 의 메타에 `store_text`(task-014 이전 컬렉션 = `true`) 추가.
+
+**5) 메타 필터 삭제** — `POST /v1/kb/{c}/delete-by-filter` `{"filter": {…}}` (관리자 또는 관리 키의 접두사 안)
+
+- 필터 형식은 §9.2.1 과 같다(정확·목록·범위, 키마다 AND). 단 **엄격 검사** — 아래 밖이면 400(검색처럼 조용히 건너뛰면 의도보다 넓게 지워진다):
+  정확 일치 = 문자열·정수·불리언(실수 불가) / 목록 = 비어 있지 않고 전부 문자열 또는 전부 정수 / 범위 = `gte·lte·gt·lt` 만, 값이 전부 유한한 숫자 또는 전부 ISO 날짜 문자열 / 정수는 int64 범위 / 빈 필터·빈 키·`null`·중첩 값 불가.
+- 빈 필터만 막는다. `{"ingested_at":{"gte":"1970-01-01"}}` 처럼 넓은 조건은 전부 지운다(관리 키는 같은 범위의 컬렉션 자체를 지울 수 있어 새 권한이 아니다).
+- 응답 `{"ok": true, "deleted": N}` — N 은 삭제 직전 일치 개수(같은 순간 upsert 가 겹치면 근사값). 없는 컬렉션 404, 본문 누락 422.
+- 일반 키(전체 허용 포함)는 403 — 기존 키에 한 번에 지우는 능력을 새로 주지 않았다. 일반 키의 point 단건 삭제(`DELETE /v1/kb/{c}/items/{id}`)는 그대로.
+
+**6) chat·analyze KB 주입** — `text` 없는 hit 은 주입하지 않는다(`kb_used[].hit_count` 는 주입한 hit 수). 미저장 컬렉션을 `kb_collections` 로 넘겨도 오류 없이 0건.
+
+**7) 검색 캐시 세대** — `RESPONSE_CACHE_TTL>0` 일 때 검색 캐시 키에 컬렉션 세대 `kbgen:<name>`(Redis 정수)을 넣는다. 컬렉션 생성·삭제·upsert·point 삭제·필터 삭제가 끝날 때마다 세대가 오르므로, 쓰기 뒤에는 이전 검색 응답(본문 미저장으로 덮기 전 text, 지운 point)을 다시 읽지 않는다. 컬렉션 삭제 때도 세대 키는 지우지 않는다. 캐시 키 형식이 바뀌어 배포 직후 기존 검색 캐시는 한 번 모두 빗나간다(운영은 `RESPONSE_CACHE_TTL=0` 이라 영향 없음).
+
+**접속 주소·TLS** — KB 는 `http://192.168.219.100:8000`(다른 프로젝트 `AI_API_BASE` 와 같은 LAN 평문 HTTP). OCR(§12)의 TLS `:8300` + 고정 인증서 방식과 **다르다** — OCR 진입점은 OCR 라우터 하나로 설계했다(task-013). 남은 위험: upsert 요청 본문(노트 조각)과 검색 질의가 LAN 구간을 평문으로 지난다(Qdrant·로그에는 남지 않는다). `api.미라클펭귄.com` 외부 경로에서도 `/v1/kb/*` 가 열려 있으므로 관리 키가 새면 외부에서 접두사 안 컬렉션을 지울 수 있다 — 필요하면 nginx 에서 `/v1/kb/secondbrain.` 외부 차단(OCR 의 `/v1/ocr/` 차단과 같은 방식, Ubuntu sudo)을 후속으로 건다.
+
+**발급된 전용 키**(값은 기록하지 않는다):
+
+| 키 project | allowed_collections | manage | 옮길 곳 |
+|---|---|---|---|
+| `thesecondbrain-kb-dev` | `["secondbrain.dev.*"]` | true | M2 `TheSecondBrain/.env` 의 `KB_API_KEY` |
+| `thesecondbrain-kb-prod` | `["secondbrain.prod.*"]` | true | Ubuntu `/home/brownjeon/apps/thesecondbrain/shared/.env` 의 `KB_API_KEY` |
+
+**알려진 한계**: ① 키별 라우트 범위가 없어 이 키로 `:8000` 의 chat·embed·analyze 도 부를 수 있다(OCR 키와 같음). ② `/v1/chat` 의 `kb_collections` 는 키 범위를 **검사하지 않는다**(기존 결함, task-014 범위 밖) — 미저장 컬렉션은 본문이 없어 이 경로로 새지 않는다. ③ upsert 의 `created_at` 재확인과 Qdrant 쓰기 사이, 생성 잠금(120초 만료)이 풀린 뒤의 창은 남는다 — 폭이 await 한 번이라 수용. ④ 자동 백업(task-011 Qdrant snapshot)에 벡터·메타가 포함된다(본문 없음).
 
 ---
 
@@ -997,4 +1062,5 @@ curl --cacert ~/.config/home-m4-api-ocr-tls/ocr-server.crt \
 | 2026-04-27 | §10 Phase 2 Fine-tune 인프라 추가 — dataset 수신 디렉토리, POST /v1/dataset/upload, 모델 평가, LoRA 학습, Modelfile 빌드 절차 |
 | 2026-04-27 | §11 Phase 3 /v1/chat RAG 주입 — 명시·자동 두 방식, 환경변수, 토큰 한도 정책, 호출 예시 |
 | 2026-10-28 | §9.8 뉴스 수집 `POST /v1/news/fetch` 계약 추가 — task-009 `mode`(ingest·peek)·응답 `items`·KB payload 출처 메타, `source_url` 이름 이중 의미 주의 |
+| 2026-11-20 | §9.9 범위 키의 컬렉션 관리·본문 미저장·필터 삭제(task-014) — `manage_collections` 키, 컬렉션·upsert `store_text`, 검색 `text` 생략, `delete-by-filter`, 접속·TLS 와 전용 키 2개 |
 | 2026-11-20 | §12 OCR 전용 엔드포인트(task-013) — 별도 TLS 포트 8300 진입점·Swift 도우미(표준 입력)·처리 순서와 상한·로그 규칙·상태 확인·인증서 교체 |

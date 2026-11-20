@@ -127,13 +127,16 @@ async def _gather_kb_context(
         except LookupError:
             used.append({"collection": coll, "hit_count": 0, "error": "not_found"})
             continue
-        if not hits:
+        # task-014: 본문 미저장 컬렉션의 hit 에는 text 가 없다 — 주입할 본문이 있는 hit 만 센다.
+        # 기존 컬렉션은 모든 hit 에 text 가 있어 결과가 그대로다.
+        texts = [h["text"] for h in hits if h.get("text")]
+        if not texts:
             used.append({"collection": coll, "hit_count": 0})
             continue
-        used.append({"collection": coll, "hit_count": len(hits)})
+        used.append({"collection": coll, "hit_count": len(texts)})
         parts.append(f"[{coll}]")
-        for h in hits:
-            parts.append(f"- {h['text']}")
+        for t in texts:
+            parts.append(f"- {t}")
 
     return "\n".join(parts), used
 

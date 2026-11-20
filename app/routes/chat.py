@@ -95,6 +95,9 @@ async def _gather_kb_context_for_chat(
         coll_header = f"[{coll}]"
         accepted = 0
         for h in hits:
+            # task-014: 본문 미저장 컬렉션의 hit 은 text 가 없다 — 주입하지 않는다.
+            if not h.get("text"):
+                continue
             line = f"- {h['text']}"
             candidate_chars = len(coll_header) + 1 + len(line) + 1 if accepted == 0 else len(line) + 1
             if total_chars + candidate_chars > max_chars and total_chars > 0:

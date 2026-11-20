@@ -8,7 +8,8 @@
 - Point ID: 텍스트 sha256 → UUID 변환 (Qdrant ID는 int 또는 UUID 형식만 허용)
 
 키 스키마(Redis):
-  kbcoll:<name>  → hash {model, dim, created_at}
+  kbcoll:<name>  → hash {model, dim, created_at, store_text?}
+                   store_text: "0" 이면 본문 미저장 컬렉션(task-014). 필드 없음/"1" = 본문 저장(기존 전부)
   kbindex        → set of all collection names (관리용)
 
 정합성(task-005):
@@ -16,22 +17,31 @@
   삭제는 Qdrant 가 성공(또는 이미 없음)일 때만 메타를 지우고, 그 밖의 실패는 삼키지 않는다.
 - 메타 없이 Qdrant 에만 남은 컬렉션은 `delete_collection(force=True)` 로만 정리한다.
   dim·모델을 알 수 없는 컬렉션을 "입양"하면 벡터 의미가 깨지므로 재생성을 강제한다.
+
+본문 미저장(task-014, R2):
+- 컬렉션 메타 store_text=False 또는 upsert store_text=False 면 payload 에 "text" 를 두지 않는다
+  (임베딩 벡터와 metadata 만). 검색 hit 에서도 "text" 키를 생략한다.
+- 미저장 upsert 는 클라이언트 id 필수 — 기본 id 는 본문 sha256 이라 짧은 본문은 역추정될 수 있다.
+- 미저장 컬렉션에 store_text=True 로 올리면 StoreTextConflict(→ 409).
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import logging
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from pydantic import ValidationError
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
     DatetimeRange,
     Distance,
     FieldCondition,
     Filter,
+    FilterSelector,
     MatchAny,
     MatchValue,
     PointStruct,
@@ -92,6 +102,22 @@ class KbQdrantError(RuntimeError):
         if isinstance(self.status_code, int):
             detail += f", upstream_status={self.status_code}"
         super().__init__(detail + ")")
+
+
+class CollectionChanged(ValueError):
+    """upsert 가 임베딩하는 동안 같은 이름의 컬렉션이 삭제·재생성됨 — 라우트 409(재시도)."""
+
+
+class StoreTextConflict(ValueError):
+    """본문 미저장 컬렉션에 store_text=True upsert — 라우트 409."""
+
+
+class StoreTextIdRequired(ValueError):
+    """본문 미저장 upsert 에 id 가 빠진 항목이 있음 — 라우트 422."""
+
+
+class InvalidFilter(ValueError):
+    """필터 삭제의 필터가 비었거나 해석할 수 없는 항목을 포함 — 라우트 400."""
 
 
 class OrphanCollectionError(ValueError):
@@ -160,8 +186,13 @@ async def _qdrant_delete_collection(name: str) -> bool:
 
 # ---------- Collection ----------
 
-async def create_collection(name: str, model: Optional[str] = None) -> dict:
-    """컬렉션 생성. 모델·dim은 영구 고정. 이미 존재하면 ValueError."""
+async def create_collection(
+    name: str, model: Optional[str] = None, store_text: bool = True,
+) -> dict:
+    """컬렉션 생성. 모델·dim은 영구 고정. 이미 존재하면 ValueError.
+
+    store_text=False 면 이 컬렉션은 본문을 payload 에 저장하지 않는다(task-014, 생성 후 변경 불가).
+    """
     s = get_settings()
     model = model or s.kb_default_embed_model
     r = get_redis()
@@ -194,13 +225,32 @@ async def create_collection(name: str, model: Optional[str] = None) -> dict:
 
     # 3) 메타 저장
     now = datetime.now(timezone.utc).isoformat()
-    meta = {"model": model, "dim": str(dim), "created_at": now}
+    meta = {"model": model, "dim": str(dim), "created_at": now, "store_text": "1" if store_text else "0"}
     pipe = r.pipeline()
     pipe.hset(f"kbcoll:{name}", mapping=meta)
     pipe.sadd("kbindex", name)
+    pipe.incr(f"kbgen:{name}")
     await pipe.execute()
 
-    return {"name": name, "model": model, "dim": dim, "created_at": now}
+    return {"name": name, "model": model, "dim": dim, "created_at": now, "store_text": store_text}
+
+
+# ---------- 검색 캐시 세대(task-014, Codex C2-1) ----------
+# kbgen:<name> 은 그 컬렉션에 쓰기가 끝날 때마다 1 씩 오른다(생성·삭제·upsert·point 삭제·필터 삭제).
+# 검색 캐시 키에 이 값을 넣어, 쓰기 뒤에는 이전 검색 응답(본문 미저장으로 덮기 전의 text 포함)을
+# 다시 읽지 못하게 한다. 컬렉션 삭제 때도 지우지 않는다 — 같은 이름 재생성 뒤 옛 캐시가 살아나지 않게.
+# 쓰기 **뒤에** 올린다: 쓰기 전에 세대를 읽은 검색이 옛 결과를 캐시해도 그 키는 다시 읽히지 않는다.
+
+async def bump_generation(name: str) -> None:
+    await get_redis().incr(f"kbgen:{name}")
+
+
+async def get_generation(name: str) -> int:
+    raw = await get_redis().get(f"kbgen:{name}")
+    try:
+        return int(raw) if raw is not None else 0
+    except ValueError:
+        return 0
 
 
 async def get_collection_meta(name: str) -> Optional[dict]:
@@ -213,7 +263,14 @@ async def get_collection_meta(name: str) -> Optional[dict]:
         "model": data.get("model", ""),
         "dim": int(data.get("dim", "0") or 0),
         "created_at": data.get("created_at", ""),
+        # 필드 없음 = task-014 이전 컬렉션 = 본문 저장
+        "store_text": data.get("store_text", "1") != "0",
     }
+
+
+async def list_collection_names() -> set[str]:
+    """kbindex 이름 집합 — 메타 조회 없이 개수·범위 판정용."""
+    return set(await get_redis().smembers("kbindex"))
 
 
 async def list_collections() -> list[dict]:
@@ -255,6 +312,8 @@ async def delete_collection(name: str, force: bool = False) -> dict:
         # force 인데 양쪽 모두 없음 — 지울 것이 없다
         raise LookupError(f"collection {name} not found")
 
+    await bump_generation(name)
+
     return {"deleted_qdrant": deleted_qdrant, "deleted_meta": deleted_meta}
 
 
@@ -263,14 +322,37 @@ async def delete_collection(name: str, force: bool = False) -> dict:
 async def upsert_items(
     collection: str,
     items: list[dict[str, Any]],
+    store_text: Optional[bool] = None,
 ) -> dict:
-    """items: [{id?, text, metadata?}]. id 없으면 sha256 기반 결정적 UUID."""
+    """items: [{id?, text, metadata?}]. id 없으면 sha256 기반 결정적 UUID.
+
+    store_text: None 이면 컬렉션 설정을 따른다. False 면 payload 에 본문을 두지 않고 id 를 요구한다.
+    정책 검사는 임베딩 호출 전에 끝낸다(거부할 요청으로 Ollama 를 부르지 않는다).
+    """
     meta = await get_collection_meta(collection)
     if meta is None:
         raise LookupError(f"collection {collection} not found")
 
+    coll_store = meta["store_text"]
+    if store_text is None:
+        effective_store = coll_store
+    elif store_text and not coll_store:
+        raise StoreTextConflict(
+            f"collection {collection} does not store text (store_text=false); "
+            "omit store_text or send false"
+        )
+    else:
+        effective_store = bool(store_text)
+
+    if not effective_store:
+        missing = [i for i, it in enumerate(items) if not it.get("id")]
+        if missing:
+            raise StoreTextIdRequired(
+                f"id is required for every item when store_text=false (missing at index {missing[:10]})"
+            )
+
     if not items:
-        return {"upserted": 0, "ids": []}
+        return {"upserted": 0, "ids": [], "store_text": effective_store}
 
     # 일괄 임베딩 호출 — 현 ollama_client는 단발만 지원하므로 순차 호출.
     # 향후 대량 처리 시 ollama batch 또는 비동기 gather 도입 검토.
@@ -288,17 +370,41 @@ async def upsert_items(
         # 클라이언트가 ingested_at을 명시했으면 존중(백필 시나리오), 아니면 서버 시각 주입
         client_meta = dict(it.get("metadata", {}))
         client_meta.setdefault("ingested_at", now_iso)
-        payload = {"text": text, "metadata": client_meta}
+        if effective_store:
+            payload = {"text": text, "metadata": client_meta}
+        else:
+            payload = {"metadata": client_meta}
         points.append(PointStruct(id=pid, vector=vec, payload=payload))
         out_ids.append(pid)
 
+    # Codex C2-2: 임베딩(수 초)하는 동안 컬렉션이 삭제·재생성(예: 본문 미저장으로)됐으면 쓰지 않는다.
+    # created_at 이 컬렉션 세대다. 재확인~upsert 사이 창은 남지만 await 하나(upsert 호출) 폭이다.
+    current = await get_collection_meta(collection)
+    if current is None:
+        raise LookupError(f"collection {collection} not found")
+    if current["created_at"] != meta["created_at"] or (effective_store and not current["store_text"]):
+        raise CollectionChanged(f"collection {collection} was recreated during upsert; retry")
+
     client = get_qdrant()
     await client.upsert(collection_name=collection, points=points)
-    return {"upserted": len(points), "ids": out_ids}
+    await bump_generation(collection)
+    return {"upserted": len(points), "ids": out_ids, "store_text": effective_store}
 
 
-def _build_qdrant_filter(filter_dict: Optional[dict]) -> Optional[Filter]:
+_INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
+
+
+def _build_qdrant_filter(filter_dict: Optional[dict], strict: bool = False) -> Optional[Filter]:
     """클라이언트 dict → Qdrant Filter.
+
+    strict=True(필터 삭제용, task-014): Qdrant 가 받는 형태가 아닌 항목이 하나라도 있으면 InvalidFilter.
+    - 정확 일치: str·int·bool 만(float 은 MatchValue 가 받지 않는다)
+    - 목록: 비어 있지 않은 str 만 또는 int 만(bool·혼합·중첩 불가 — MatchAny 형식)
+    - 범위: gte/lte/gt/lt 만, 값은 전부 유한한 숫자이거나 전부 ISO 날짜 문자열
+    - 정수는 int64 범위 안
+    그 밖(None·빈 목록·연산자 없는 dict·중첩 값·NaN·날짜가 아닌 문자열)과 Qdrant 모델 검증 실패도
+    InvalidFilter 로 바꾼다(500 이 아니라 400). 검색(strict=False)은 기존처럼 그런 항목을 건너뛴다 —
+    삭제에서 조건을 조용히 버리면 의도보다 넓게 지워진다.
 
     매칭 규칙 (key 는 자동으로 'metadata.<key>' prefix):
     - {"region": "us"}                    → exact match
@@ -307,10 +413,47 @@ def _build_qdrant_filter(filter_dict: Optional[dict]) -> Optional[Filter]:
         - 값이 숫자면 Range, 문자열(ISO 날짜)이면 DatetimeRange 자동 선택
     """
     if not filter_dict:
+        if strict:
+            raise InvalidFilter("filter must contain at least one condition")
         return None
     conditions = []
+
+    def _int(v: Any) -> bool:
+        # Qdrant 정수 payload 는 int64 — 밖이면 서버 거부(502)나 OverflowError(500) 대신 400
+        return isinstance(v, int) and not isinstance(v, bool) and _INT64_MIN <= v <= _INT64_MAX
+
+    def _num(v: Any) -> bool:
+        if isinstance(v, bool):
+            return False
+        if isinstance(v, int):
+            return _int(v)
+        return isinstance(v, float) and math.isfinite(v)
+
     for key, val in filter_dict.items():
         path = f"metadata.{key}"
+        if strict:
+            if not isinstance(key, str) or not key:
+                raise InvalidFilter("filter keys must be non-empty strings")
+            if isinstance(val, dict):
+                ops = [op for op in ("gte", "lte", "gt", "lt") if op in val]
+                vals = [val[o] for o in ops]
+                if not ops or set(val) - set(ops) or not (
+                    all(_num(v) for v in vals) or all(isinstance(v, str) for v in vals)
+                ):
+                    raise InvalidFilter(
+                        f"filter '{key}': range needs gte/lte/gt/lt with all finite numbers or all date strings"
+                    )
+            elif isinstance(val, list):
+                if not val or not (all(isinstance(v, str) for v in val) or all(_int(v) for v in val)):
+                    raise InvalidFilter(f"filter '{key}': list must be non-empty, all strings or all integers")
+            elif not (isinstance(val, (str, bool)) or _int(val)):
+                raise InvalidFilter(f"filter '{key}': exact match takes a string, integer or boolean")
+            try:
+                conditions.extend(_build_qdrant_filter({key: val}).must or [])
+            except (ValidationError, ValueError, TypeError) as exc:
+                # 날짜가 아닌 범위 문자열 등 Qdrant 모델이 거부한 값 — 내부 메시지는 싣지 않는다
+                raise InvalidFilter(f"filter '{key}': value rejected ({type(exc).__name__})") from exc
+            continue
         if isinstance(val, dict):
             range_kwargs = {op: val[op] for op in ("gte", "lte", "gt", "lt") if op in val}
             if range_kwargs:
@@ -353,14 +496,16 @@ async def search(
     )
     points = getattr(res, "points", res)  # 일부 클라이언트 버전 호환
     hits = []
+    store_text = meta["store_text"]
     for p in points:
         payload = p.payload or {}
-        hits.append({
-            "id": str(p.id),
-            "score": float(p.score),
-            "text": payload.get("text", ""),
-            "metadata": payload.get("metadata", {}),
-        })
+        hit: dict[str, Any] = {"id": str(p.id), "score": float(p.score)}
+        # task-014: 미저장 컬렉션이거나 본문 없이 올린 point 는 text 키 자체를 생략한다.
+        # 기존 컬렉션은 모든 point 에 text 가 있어 응답이 그대로다.
+        if store_text and isinstance(payload.get("text"), str):
+            hit["text"] = payload["text"]
+        hit["metadata"] = payload.get("metadata", {})
+        hits.append(hit)
     return hits
 
 
@@ -370,7 +515,32 @@ async def delete_item(collection: str, point_id: str) -> bool:
         raise LookupError(f"collection {collection} not found")
     client = get_qdrant()
     await client.delete(collection_name=collection, points_selector=[point_id])
+    await bump_generation(collection)
     return True
+
+
+async def delete_by_filter(collection: str, filter_dict: Optional[dict]) -> int:
+    """metadata 필터에 맞는 point 를 지운다(task-014, R3). 반환: 삭제 직전 일치 개수.
+
+    빈 필터·해석 불가 항목은 InvalidFilter. 넓은 조건(예: ingested_at 하한)으로 전부 지우는 것은
+    막지 않는다 — 관리 키는 같은 범위의 컬렉션 자체를 지울 수 있어 새 권한이 아니다.
+    반환 개수는 count 와 delete 사이 동시 upsert 가 있으면 근사값이다.
+    """
+    meta = await get_collection_meta(collection)
+    if meta is None:
+        raise LookupError(f"collection {collection} not found")
+    qfilter = _build_qdrant_filter(filter_dict, strict=True)
+    if qfilter is None or not qfilter.must:
+        raise InvalidFilter("filter must contain at least one condition")
+    client = get_qdrant()
+    try:
+        counted = await client.count(collection_name=collection, count_filter=qfilter, exact=True)
+        await client.delete(collection_name=collection, points_selector=FilterSelector(filter=qfilter))
+    except Exception as exc:
+        _log_qdrant_failure("delete_by_filter", collection, exc)
+        raise KbQdrantError("delete_by_filter", exc) from exc
+    await bump_generation(collection)
+    return int(getattr(counted, "count", 0) or 0)
 
 
 async def collection_stats(collection: str) -> dict:
