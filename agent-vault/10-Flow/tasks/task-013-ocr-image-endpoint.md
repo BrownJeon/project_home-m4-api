@@ -209,6 +209,9 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
   - ⑧ nginx `/v1/ocr/` 차단: Ubuntu sudo 필요 → **사용자 실행 대기**. 외부 `https://api.미라클펭귄.com/v1/ocr/image` 는 지금도 10초 시간 초과(nginx 가 M4 옛 IP `192.168.219.163:8000` 로 프록시 — task-013 과 별개의 기존 문제).
   - 후속 작업(권고): M4 pf 허용 목록(Ubuntu 호출자만, MEDIUM-5 대응) · nginx `api.` 프록시 대상 IP 정정(.163 → .100, 외부 게이트웨이 경로 복구 여부는 사용자 결정) · 무중단 인증서 교체(`--stage`).
 
+- [2026-11-20 21:15][Leader] **기록 커밋 push 배포**(사용자 "push 진행", 이 세션) — `c90bc3e..674f888`. webhook 로그 같은 sha 로 `>>> OK sha=674f8886418592f614d74f1906f82bf477e44050 port=8000`(1182행) → 도우미 소스 동일이라 재컴파일 생략·자체 시험 pass(2/2) → `ocr-service.sh restart`(stopped pid=78179 → started pid=79415) → `>>> OCR OK sha=674f8886… port=8300`(1236행), END exit=0(12:15:12 UTC). **배포 스크립트 OCR 단계 첫 실동작 확인**. 배포 뒤 `:8000` `/health` ok·`/health/deep` 3종 true·uvicorn 1개·8001 없음, Ubuntu→`:8300` `/health` ok·`/health/deep` `{"redis":true,"ocr":{"helper_present":true,"helper_version":"1.0.0","helper_sha256_ok":true}}`.
+- [2026-11-20 20:5x][Leader] ⑧ nginx 첫 실행 시도는 반영되지 않았다(백업·차단 줄 없음, 외부 호출 10초 504 그대로) — 단계별 명령으로 사용자 재실행 대기.
+
 ## Developer 기록
 
 - [16:12][developer/claude Opus] **범위 0~6 구현 완료 — Reviewer 대기.** 운영 변경·M4 접속·인증서 실제 생성·키 발급·commit·push·`.env` 열람 없음. 작업 기기 M2.
