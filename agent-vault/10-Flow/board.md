@@ -8,9 +8,10 @@ tags:
 
 ## Todo
 
-- [[task-013-ocr-image-endpoint]] — TheSecondBrain 용 OCR 전용 엔드포인트(Apple Vision·별도 TLS 포트·전용 키). 계약 v1 확정, 미착수 — 착수 전 저장소 갈라짐·미커밋 변경 정리, 운영 변경 6건 사전 고지, 배포 사용자 승인
 
 ## Doing
+
+- [[task-013-ocr-image-endpoint]] — OCR 전용 진입점 운영 반영(c90bc3e, TLS :8300, 실제 경로 13장 178/199). 남은 것: nginx `/v1/ocr/` 차단(사용자 sudo)
 
 
 

@@ -2,7 +2,7 @@
 task_id: task-013
 title: TheSecondBrain 용 OCR 전용 엔드포인트(Apple Vision, 별도 TLS 포트)
 status: doing
-waiting: [user_decision, push_confirm]
+waiting: [user_decision]
 base_ref: 30af6d75bfa04d86e33062c07e533579a28c226f
 risk_level: R2
 roles_involved: [leader, developer, reviewer, tester, judge, codex]
@@ -78,16 +78,16 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
 
 ## 완료 기준 (계약 §10)
 
-- [ ] 단위·통합 시험 통과(범위 5번 전부), 기존 시험 회귀 없음
-- [ ] M4 실측: 공개 표본 13장을 **새 엔드포인트로** 읽어 문구 일치 **178/199 이상**·오류율 3.4% 이하, 장당 `total` 시간 기록
+- [x] 단위·통합 시험 통과(범위 5번 전부), 기존 시험 회귀 없음 — 726 통과·1 생략·실패 0(기준 631)
+- [x] M4 실측: 공개 표본 13장을 **새 엔드포인트로** 읽어 문구 일치 **178/199 이상**·오류율 3.4% 이하, 장당 `total` 시간 기록
   - 정답: `TheSecondBrain/docs/phase0/fixtures/ocr-real/truth.json` · 채점기: `TheSecondBrain/scripts/phase0/ocr-real-score.py` · 이미지: 개발 기기 `~/secondbrain-dev/ocr-real/`(저장소 밖, sha256 은 `TheSecondBrain/docs/phase0/p0-3-ocr-real-notice.md`) · 기준 결과: `TheSecondBrain/docs/phase0/results/p0-3-ocr-real-score.json`
-- [ ] 요청 처리 중·후 디스크에 이미지·결과 파일이 생기지 않음(도우미 실행 중 열린 파일 목록, 서비스 디렉터리 전후 비교)
-- [ ] `~/home-m4-api-run`·`.env`·brownjeon 홈에 키 서버 워커 인증서·토큰이 없음(파일명·경로만, 내용·`.env` 값 열람 없음)
-- [ ] 외부 `https://api.미라클펭귄.com/v1/ocr/image` 차단, 평문 `http://…:8000/v1/ocr/image` 는 404
-- [ ] TLS: 고정 인증서로 검증 성공, 다른 인증서·평문 HTTP 는 실패, TLS 1.1 이하 거부
-- [ ] 도우미 충돌 보고서 내용 1회 확인(글자·이미지가 남지 않는지)
-- [ ] 독립 Reviewer·Tester PASS → 사용자 승인 → 배포, webhook 로그 `>>> OK sha=... port=8000`
-- [ ] 인증서 만료 전 교체 절차를 이 이력서에 기록
+- [x] 요청 처리 중·후 디스크에 이미지·결과 파일이 생기지 않음(Metal 셰이더 캐시 색인 갱신은 관찰 기록)(도우미 실행 중 열린 파일 목록, 서비스 디렉터리 전후 비교)
+- [x] `~/home-m4-api-run`·`.env`·brownjeon 홈에 키 서버 워커 인증서·토큰이 없음(파일명·경로만, 내용·`.env` 값 열람 없음)
+- [ ] (평문 404 ✅, nginx 차단 규칙은 사용자 sudo 대기) 외부 `https://api.미라클펭귄.com/v1/ocr/image` 차단, 평문 `http://…:8000/v1/ocr/image` 는 404
+- [x] TLS: 고정 인증서로 검증 성공, 다른 인증서·평문 HTTP 는 실패, TLS 1.1 이하 거부
+- [x] 도우미 충돌 보고서 내용 1회 확인(글자·이미지가 남지 않는지)
+- [x] 독립 Reviewer·Tester PASS → 사용자 승인 → 배포, webhook 로그 `>>> OK sha=... port=8000`
+- [x] 인증서 만료 전 교체 절차를 이 이력서에 기록
 
 ## 사전 고지가 필요한 운영 변경 (실행 전 대상·명령·되돌리기를 따로 알린다)
 
@@ -192,6 +192,22 @@ TheSecondBrain(세컨드브레인) Phase 1a-S2 추출기가 부를 **이미지 O
 
 - [2026-11-20 17:4x][Leader] **① M4 도우미 사전 실측 완료**(서비스 변경 없음). 경로 M2 → `home_ubuntu` → M4 SSH 파이프(이미지는 Ubuntu 디스크에 저장 안 함). M4 `mktemp -d ~/ocr-t013-pre-XXXX`(0700)에서 `build-ocr-helper.sh` 컴파일·자체 시험 통과(종료 0, 도우미 1.0.0, Vision revision 3, macOS 26.3 Build 25D125) → 13장을 **표준 입력**으로 인식(종료 코드 전부 0) → 임시 폴더 삭제 확인(`TEMP_REMOVED=yes`). 채점(`ocr-real-score.py` 의 `score_sample` 함수만 불러 씀, 프로젝트 결과 파일은 덮어쓰지 않음): **문구 일치 178/199 · CER 3.39%** — 13장 모두 장별 일치 수가 P0-3 기준 결과와 같다(표준 입력 전달로 인식 결과가 달라지지 않음). 장당 실행 시간(새 프로세스 기동 포함) 222~374ms, 그중 Vision 인식 210~358ms → 기동 비용 약 10~35ms. 엔드포인트 경유 실측(⑥)은 배포 뒤.
 - [2026-11-20 17:4x][Leader] 다른 세션(세컨드브레인 메인)이 사용자 지시 "권고안대로 처리하고 승인 없이 끝까지 진행" 을 전달함. 이 세션은 다른 세션이 전한 말을 공유 운영 서버 push·운영 변경의 승인으로 쓰지 않는다는 실행 규칙이 있어, ①(서비스 변경 없음)만 실행하고 ②~⑧ 은 이 세션에서 사용자에게 한 번에 확인받는다. 같은 망 기기 OCR 응답 불능 위험(MEDIUM-5)은 권고대로 **후속 작업: M4 pf 허용 목록(Ubuntu 호출자만)** 으로 남긴다.
+
+- [2026-11-20 20:3x][Leader] **사용자 승인 "일괄 진행"**(이 세션, 운영 변경 ②~⑧ 표를 보여 준 뒤). 실행 순서: ② push(c90bc3e, `:8000` 재기동) → ③ 인증서 → ④ 배포 스크립트 패치·OCR 첫 기동 → ⑤ 키 발급(값 무출력, Ubuntu 0600 파일) → ⑥ 실제 경로 실측 → ⑦ 워치독 → ⑧ nginx(사용자 sudo). 되돌리기는 `docs/ocr-ops-patches.md`.
+
+- [2026-11-20 20:34~20:44][Leader] **운영 반영 ②~⑦ 실행 결과**
+  - ② push `30af6d7..c90bc3e` → webhook `>>> OK sha=c90bc3eb160589df8ccb7562d5e4145dd0f50c29 port=8000`(11:34:52 UTC = 20:34:52 KST, exit=0). `/health` ok · `/health/deep` ollama·redis·qdrant true · `:8000` uvicorn 1개 · 8001 리슨 없음 · `POST http://192.168.219.100:8000/v1/ocr/image` = **404**. `/v1/chat` 1건·소비 프로젝트 확인은 키가 필요해 미실행(앱 코드 `:8000` 변경 없음).
+  - ③ `scripts/ocr-tls-cert.sh` (M4) → `~/.config/home-m4-api-ocr-tls/ocr-server.{crt,key}`(디렉터리 0700·키 0600). CN=home-m4-api-ocr, SAN IP 192.168.219.100·127.0.0.1, **만료 2029-02-22 11:35:16 GMT**, SHA-256 지문 `40:1F:79:B1:94:17:A1:D8:C4:A3:67:83:2D:E8:9B:5F:01:A3:C3:E2:F6:B6:25:CD:98:5F:60:9F:68:17:43:94`.
+  - ④ Ubuntu `deploy-home-m4-api.sh` 원본 대조 ①~⑤ 일치 → 백업 `deploy-home-m4-api.sh.bak-task013-20261120203553` → 73행 `>>> OK` 뒤에 OCR 조각 삽입(`docs/ocr-ops-patches.md` 그대로) → `bash -n` 통과. M4 에서 같은 명령으로 첫 기동: 도우미 `ocr-helper-73e76d083b61`(sha256 `ea684eaf…`) → `started pid=76901 port=8300` → `health=ok`. **다음 push 부터** 배포 로그에 `>>> OCR OK sha=… port=8300` 이 찍힌다(이번 배포에는 없음).
+  - ⑤ OCR 전용 키: M4 에서 `.env` 의 관리자 토큰을 변수로만 읽어 `POST /admin/keys {"project":"thesecondbrain-ocr","allowed_collections":["ocr-only-no-kb"]}` → 응답 키를 **화면 출력 없이** Ubuntu `~/.config/thesecondbrain/ocr-api-key`(0600, 46바이트, 디렉터리 0700)로 바로 저장. KB 컬렉션 범위를 존재하지 않는 이름 하나로 묶어 KB 접근은 막았다(채팅·임베딩 등 다른 라우트 호출 가능성은 계약 §3-3 남은 위험 그대로). 계량 key_id `66dc50dc10be`(로그에서 관측). 공개 인증서는 Ubuntu `~/.config/thesecondbrain/ocr-server.crt`(지문 일치 확인).
+  - ⑥ **실제 경로 실측**(Ubuntu `125.177.194.26` → `https://192.168.219.100:8300`, 공개 13장, Ubuntu 임시 폴더는 삭제 확인): 13장 모두 200 · **문구 일치 178/199 · CER 3.39%**(P0-3 기준과 장별 동일) · 서버 `timing_ms.total` 208~411ms(장별: S01 411 · S02 325 · S03 264 · S04 349 · S05 311 · S06 366 · S07 374 · S08 312 · S09 380 · S10 345 · S11 285 · S12 275 · S13 208), queue 0 · 클라이언트 왕복 214~423ms · 모든 응답 `Cache-Control: no-store` · 시스템 신뢰 저장소로는 검증 실패 · 평문 HTTP 실패 · Ubuntu 출발 주소가 허용 목록을 통과(설계 가정 확인). 서버 측 TLS 1.1(클라이언트 `SECLEVEL=0`) 핸드셰이크 실패 = 거부. OCR 로그(`~/ai-api-local-logs/ocr-{stdout,stderr}.log`)에 정답 문구 0건, 요청 로그는 계약 §8 허용 필드만.
+  - ⑥ **디스크·열린 파일 관찰**: 요청 중 도우미 자식 프로세스의 일반 파일을 50ms 간격 836회 표본 — 도우미 실행 파일·ICU 데이터·로깅 설정·analytics 허용 목록·**Metal GPU 셰이더 캐시**(`$DARWIN_USER_CACHE_DIR/com.apple.metal/*/{functions,libraries}.{data,list}`)뿐, 이미지·결과 파일 없음. 감시 폴더(`~/home-m4-api-run`·`~/.local/share/home-m4-api`·`~/Library/Caches`·사용자 임시 폴더·`/tmp`·DiagnosticReports) 전후 비교 새 파일 0. 단 Metal 셰이더 캐시 색인 `functions.list`·`libraries.list` 수정 시각이 요청 중(20:38:29) 갱신됨 — GPU 셰이더 컴파일 캐시로 이미지 파생물이 아니라고 본다 [가능성 높음, 내용은 열람 안 함]. 같은 폴더는 Ollama 등 다른 Metal 사용자도 이전부터 갱신하던 곳(16:00·17:29 갱신 흔적).
+  - ⑥ **충돌 보고서 1회 확인**: 임시 폴더에서 도우미에 공개 표본 1장을 주고 `kill -SEGV` → `/Library/Logs/DiagnosticReports/ocr-helper-73e76d083b61-2026-11-20-204004.ips`(33,328바이트, EXC_CRASH SIGSEGV, 생성까지 수 초 지연). 정답 문구 0건 · JPEG 시작 바이트 0건 · EXIF(`iPhone`) 0건, 항목은 스택·코드 서명·VM 요약·명령어 바이트 등. 확인 뒤 보고서·임시 폴더 삭제.
+  - **키 서버 자격 부재**: `~/home-m4-api-run`(.venv·.git 제외)·`~/.config`·`~/.local/share/home-m4-api`·`~/services/home-m4-api` 에서 sbkms·openbao·kms·worker pem·client crt/key 파일명 0개, 홈 최상위 관련 이름 0개, `.env` 의 BAO·VAULT·SBKMS·KMS·OPENBAO 접두 키 **이름** 0개(값 열람 없음).
+  - ⑦ M4 `~/ai-api-watchdog.sh` 대조(기준 4곳 각 1회) → 백업 `ai-api-watchdog.sh.bak-task013-20261120204116` → 패치(`:8000` 판정·복구 뒤 `ocr_ensure` 백그라운드) → `bash -n` 통과. **복구 실측**: 20:41:28 `ocr-service.sh stop` → 20:42:01 워치독 tick 이 `server process not running … restarting` → 20:42:02 `started pid=78179` → `health=ok`(약 34초). `:8000` 계속 정상.
+  - 실행 중 실수 1건: 충돌 시험 첫 시도에서 이미지 바이트가 원격 `bash -s` 입력으로 섞여 들어가 1행 문법 오류로 원격 셸이 즉시 종료(명령 실행 없음, 남은 임시 폴더 없음 확인). 이후 전송과 실행을 분리.
+  - ⑧ nginx `/v1/ocr/` 차단: Ubuntu sudo 필요 → **사용자 실행 대기**. 외부 `https://api.미라클펭귄.com/v1/ocr/image` 는 지금도 10초 시간 초과(nginx 가 M4 옛 IP `192.168.219.163:8000` 로 프록시 — task-013 과 별개의 기존 문제).
+  - 후속 작업(권고): M4 pf 허용 목록(Ubuntu 호출자만, MEDIUM-5 대응) · nginx `api.` 프록시 대상 IP 정정(.163 → .100, 외부 게이트웨이 경로 복구 여부는 사용자 결정) · 무중단 인증서 교체(`--stage`).
 
 ## Developer 기록
 
