@@ -1,7 +1,7 @@
 ---
 type: roadmap
 project: home-m4-api
-updated: 2026-10-06
+updated: 2026-11-20
 phases:
   - { id: 1, name: "게이트웨이 골격·인증",       status: done }
   - { id: 2, name: "KB·RAG",                    status: done }
@@ -9,7 +9,7 @@ phases:
   - { id: 4, name: "파인튜닝 인프라",            status: done }
   - { id: 5, name: "운영 이전·배포 자동화",       status: done }
   - { id: 6, name: "안정화·장애 대응",           status: doing }
-  - { id: 7, name: "운영 보강·클라이언트 연동",   status: todo }
+  - { id: 7, name: "운영 보강·클라이언트 연동",   status: doing }
 tags: [type/roadmap]
 ---
 
@@ -48,6 +48,9 @@ tags: [type/roadmap]
 - [ ] (6) 연결 오류·파일 오류 누적 원인 조사
 - [ ] (6) 고아 컬렉션 상태 409 회귀 테스트
 
+### /v1/ocr | 이미지 OCR(별도 TLS 포트)
+- [ ] (7) Apple Vision 이미지 OCR·TheSecondBrain 전용 키·외부 차단 [[task-013-ocr-image-endpoint]]
+
 ### /v1/kb | 지식 베이스(RAG)
 - [x] (2) 컬렉션 생성·목록·삭제(관리자)
 - [x] (2) 항목 적재·검색·삭제·통계
@@ -77,6 +80,9 @@ tags: [type/roadmap]
 - [x] (1) 키 목록·비활성화
 - [x] (1) 키별 일일 사용량 조회
 - [ ] (6) 프로젝트별 키 분리 정리
+
+### /observe | 읽기 전용 관측
+- [x] (7) X-Observer-Token 분리 인증·관측 요약/사용량/키 메타 조회와 키·라우트 계량(세부 운영 체크·추이 미확인 별도) [[task-006-observer-token-usage-metering]]
 
 ## 서비스 · service
 ### gateway | FastAPI 게이트웨이(:8000)

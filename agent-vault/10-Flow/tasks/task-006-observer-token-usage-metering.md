@@ -1,7 +1,8 @@
 ---
 task_id: task-006
 title: 읽기 전용 관측 토큰(X-Observer-Token) + 키·라우트별 사용 계량 — TheAdmin 선행 P6
-status: doing
+status: done
+
 roles_involved: [leader, judge, developer, reviewer, tester, deployer]
 related_tasks: [task-001-deploy-automation-port-8000]
 base_ref: e75d44ae9d0b502350b58118875100822196192c
@@ -15,6 +16,11 @@ aliases:
   - TheAdmin-P6
 created: 2026-10-10
 updated: 2026-10-10
+status_before_reconciliation: "review"
+status_reconciled_at: 2026-11-18
+waiting_before_reconciliation_raw: "waiting: device_verify"
+waiting_reconciled_at: 2026-11-18
+waiting_resolution: "원006:335와HANDOFF§2/§7에남긴M4토큰미설정·503/배포후실관측의옛대기는2026-10-30T011:850의토큰설정·관측200/관리자403/무토큰401·TheAdmin수집M4Observe reasonok기록으로해소근거가있음."
 ---
 
 ## 목표 (Leader 작성)
@@ -331,4 +337,38 @@ TheAdmin(조회 전용 대시보드)이 게이트웨이 사용량을 **관리자
 
 ## Leader 기록
 
+- 2026-10-10: Developer → Reviewer(PASS_WITH_NOTES) → Codex C2(security, 2건 채택·축소) → 수정 → 재검토 → Codex C2b(concurrency, Reviewer 기각) → Tester(QA-006-1·2) → 수정 → 재검토(N-1~N-4) → 수정 → 재확인 PASS → Tester 재검증 PASS. 사용자 승인("ㅇ" — 커밋 후 바로 push 권장안)으로 `d13aaa9` 커밋·push(동반 `e75d44a` 문서). M4 webhook 배포 13:56 시작 — 결과 확인과 `OBSERVER_TOKEN` 설정·배포 후 관찰은 사용자/다음 세션(TheAdmin HANDOFF-2026-10-10 §2).
+- 후속 후보: 반열림 단일 탐침(C2b ①), /observe/usage days=90 응답 크기(최악 12.6MB), 인증 없는 /v1/models·/health/deep(I-1) 별도 판단.
+
 ## 최종 요약
+
+
+## 상태·대기 현행화 (2026-11-18, Codex Main·조율)
+
+- **상태/종료 범위**: 읽기전용관측토큰·키/라우트계량의구현·독립감사/Tester·M4배포와그후실M4토큰설정/인증관측·TheAdmin실수집연결인수.체크리스트전항목의운영재검증또는현재운영정상판정은아님.
+- **무엇이 바뀌었나**: 원문/후속 완료 근거를 대조한 문서 상태·현재 대기·범위 설명의 정정이다. 과거 역할 본문·판정·created/updated·원담당/최초 도구를 보존하며 실제 주 작업을 인수한 것이 아니다.
+- **배포**: 이번 정리에서 코드·서비스·실매매·토큰/키·DB·빌드·commit/push·배포를 실행하지 않았다. 원문에 기록된 과거 구현/배포와 오늘의 문서 정정을 구분한다.
+- **AI 검증**: 지정 문서의 원범위·최종 판정·후속 수령/관측을 대조했다. 과거 QA 생략·조건부/FAIL·미검증을 새 PASS로 바꾸거나 시험을 재실행한 결과가 아니다.
+- **사용자 확인/결정**: 원문과 활성 waiting의 사용자 확인/승인·관측·해제 판단은 해당 범위대로 유지한다. 현재 산출물 종료를 후속 제품 기능/운영 승인으로 확대하지 않는다.
+- **남은 일·대기·위험**:
+- 006:327~328의배포후세부/추이관찰체크리스트전항목완료는입증되지않음.이원문과한계를보존한다.
+- Redis6.0에서max_ms0.0·폭주초기과소계량·ulimit동시경계·days90응답크기/수집타임아웃등기존수용/후속사항보존.
+- 006:336후속후보(반열림단일탐침·days90응답크기·무인증모델/healthdeep정책)는별도판단.새로구현완료/권한변경하지않음.
+- 현재운영M4/TheAdmin의실시간헬스·토큰구성·최근수집신선도는이번에확인하지않음.
+
+### 종료 판단 근거(정정 전 문서 행 기준)
+- task-006-observer-token-usage-metering.md:23 — 원목표는관리자쓰기토큰없이TheAdmin이사용량을읽도록하고라우트/오류/지연을계량하는것.무관한관리자토큰참조제거등은63의명시범위밖.
+- task-006-observer-token-usage-metering.md:44 — 관측토큰미설정은관측경로503,기존기능영향0인설계.관측전용인증과쓰기권한분리가필수(44~47).
+- task-006-observer-token-usage-metering.md:236 — 최종Reviewer PASS(10-10),N1~N4해소와회귀검증기록.이번Reviewer가시험을재실행하지는않음.
+- task-006-observer-token-usage-metering.md:313 — 최종Tester PASS,Critical~Low0·409passed/1skipped·실Redis/부하검증(313~319).수용된과소계량·6.0max0.0등Info는보존.
+- task-006-observer-token-usage-metering.md:335 — 사용자승인후d13aaa9커밋/push·M4webhook배포시작.결과확인/토큰설정/배포후관찰은당시다음세션으로명시이관.
+- HANDOFF-2026-10-10.md:20 — 10-10M4배포OK sha=d13aaa9/port8000/exit0·health200.관측summary503은아직토큰미설정인당시상태.
+- HANDOFF-2026-10-10.md:21 — 같은토큰설정·재기동뒤관측200을예정한명시인수절.버전/ulimit은권고로별도분리.
+- HANDOFF-2026-10-10.md:52 — 10-16갱신에도M4토큰미설정503이남았다는과거관측.동행다른프로젝트/작업의대기명칭은006판정에사용하지않음.
+- task-011-t9-deploy.md:850 — 2026-10-30 22:13사용자지시'M4토큰설정까지해줘'→M4환경설정추가·uvicorn재기동·관측200/관리자403/무토큰401→TheAdmin같은관측토큰반영·수집기재시작→M4Observe reasonok(당시오늘936·7일9954·키2).값은출력0이라고명시하며실비밀값은문서에도없음.
+
+### 실행 도구·절차 이력 — 문서 현행화
+
+| 이벤트 | 시각 KST | 실제 도구·범위 | 담당/승인 경계 |
+|---|---|---|---|
+| reconcile-doing-20261118 | 2026-11-18 10:08 | Codex Main / codex_scoped 문서 상태·대기 정정 | 기존 origin/current 도구·절차 보존, 새 작업 인수/과거 승인·QA 수행 아님 |
