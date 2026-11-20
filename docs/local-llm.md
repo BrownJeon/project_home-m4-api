@@ -897,6 +897,95 @@ Phase 3 는 독립 롤백 가능:
 
 ---
 
+## 12. OCR 전용 엔드포인트 (task-013, Apple Vision)
+
+TheSecondBrain(세컨드브레인) Phase 1a-S2 추출 워커가 부르는 **이미지 OCR**. 계약 정본은
+`TheSecondBrain/docs/phase0/p0-3-ocr-endpoint-contract.md` v1 이고, 이 절은 home-m4-api 쪽 구현 요약이다.
+숫자 상한은 계약의 **초기값**이며 M4 실측 뒤 확정한다.
+
+### 12.1 구조 — :8000 과 분리된 OCR 전용 진입점
+
+| 항목 | 값 |
+|---|---|
+| 진입점 | `app/ocr_main.py`(라우터는 OCR 하나) → `python -m app.ocr_server`(uvicorn 을 코드로 기동) |
+| 포트 | **8300, TLS 만**(인증서·키가 없으면 기동 거부, 최소 TLS 1.2). 평문 `:8000`·외부 `api.미라클펭귄.com` 에는 OCR 라우트가 없다(404) |
+| 인증 | 기존 `X-API-Key`(분당·일 상한·계량 공유). TheSecondBrain **OCR 전용 키** 1개. 키별 라우트 범위 기능은 없다 — 이 키로 `:8000` 의 다른 기능도 부를 수 있다(계약 §3-3 남은 위험) |
+| 출발 주소 | `OCR_ALLOWED_CLIENT_IPS`(기본 loopback, 운영 `127.0.0.1,::1,125.177.194.26`). `request.client.host` 만 본다 — `proxy_headers=False`·`forwarded_allow_ips=[]` 라 `X-Forwarded-For` 위조가 통하지 않는다 |
+| 엔진 | `tools/ocr-helper/ocr-helper.swift` 를 요청마다 argv 로 실행(셸 없음), 이미지는 **표준 입력**. `VNRecognizeTextRequest` · `accurate` · `ko-KR`,`en-US` · 언어 교정 끔 · 자동 감지 끔 · EXIF 방향 반영(P0-3 실측과 같은 값) |
+| 도우미 배치 | 저장소 밖 `~/.local/share/home-m4-api/ocr-helper/ocr-helper-<소스sha12>` + `.sha256` + `current` 링크(`scripts/build-ocr-helper.sh`). 서버는 실행 전 sha256 을 대조하고 파일 stat 이 바뀌면 다시 해시한다 |
+| 인증서 | `~/.config/home-m4-api-ocr-tls/ocr-server.{crt,key}`(0700/0600, `scripts/ocr-tls-cert.sh`). OCR 전용 자체 서명 EC P-256, SAN `IP:192.168.219.100,IP:127.0.0.1`, 825일. 키 서버(`_sbkms`) CA 재사용 금지, mTLS 없음 |
+| 기동·감시 | `scripts/ocr-service.sh start|stop|restart|check|ensure` — PID 파일로만 종료(명령줄 `-m app.ocr_server` 확인). `start` 는 포트 리슨 PID 를 먼저 확인(우리 서버면 PID 파일 복구 후 정리, 아니면 실패)하고, 성공 = 새 PID 생존 + 그 PID 리슨 + `/health` 200. 수명 주기는 OCR 전용 잠금(`~/.local/state/home-m4-api/ocr-service.lock.d`)으로 직렬화 — `:8000` 의 `.deploy.lock.d` 는 잡지 않고 보기만 한다. `ensure` 는 HTTP 응답이 오면(503 포화 포함) 살아 있음, 연결·TLS 실패·시간 초과가 연속 2회이거나 프로세스가 없을 때만 재기동, 전체 55초 상한. 로그 `~/ai-api-local-logs/ocr-{stdout,stderr}.log` |
+
+### 12.2 요청·응답
+
+```bash
+curl --cacert ~/.config/home-m4-api-ocr-tls/ocr-server.crt \
+  -H "X-API-Key: $OCR_KEY" -H "X-Request-Id: 01JDXXXXXXXXXXXXXXXXXXXXXX" \
+  -H "Content-Type: application/octet-stream" --data-binary @image.jpg \
+  https://192.168.219.100:8300/v1/ocr/image
+```
+
+- 요청 1건 = 이미지 1장, 원 바이트 본문, `Content-Length` 필수(청크 전송 거부), `X-Request-Id` `^[A-Za-z0-9-]{26,36}$` 필수,
+  `X-OCR-Deadline-Ms` 선택(서버 상한을 줄이기만 한다).
+- 성공 200: `schema_version`·`request_id`·`engine`(+`helper_version`)·`image`·`lines[{index,text,confidence,box{x,y,w,h}}]`·
+  `line_count`·`notices`(0줄이면 `["NO_TEXT"]`)·`timing_ms{queue,recognize,total}`. `box` 는 0~1 정규화·**왼쪽 위 원점**.
+- 모든 응답(오류·401·403·404 포함) `Cache-Control: no-store`.
+
+### 12.3 처리 순서와 상한
+
+| 순서 | 검사 | 실패 |
+|---|---|---|
+| ① | 출발 주소 허용 목록(인증보다 먼저) | 403 `ocr_forbidden_origin` |
+| ② | `X-API-Key` | 401 / 429 `rate limit exceeded` |
+| ③ | `X-Request-Id`·`Content-Length`(0·없음·청크)·`X-OCR-Deadline-Ms` | 400 `ocr_bad_request` |
+| ③ | 본문 20MB(`OCR_MAX_BODY_BYTES`) | 413 `ocr_image_too_large` |
+| ④ | 처리 슬롯 동시 2(`OCR_MAX_CONCURRENCY`), 대기 10초(`OCR_QUEUE_WAIT_SECONDS`) — **본문을 읽기 전에** 잡는다 | 503 `ocr_busy` + `Retry-After` |
+| ⑤ | 본문 수신 전체 10초(`OCR_UPLOAD_TIMEOUT_SECONDS`) | 408 `ocr_upload_timeout` |
+| ⑥ | 매직 바이트 JPEG·PNG·HEIC/HEIF·WebP·TIFF | 415 `ocr_unsupported_format` |
+| ⑦ | 도우미: 헤더로 긴 변 12,000·60MP 검사(디코드 전) | 422 `ocr_image_dimensions_exceeded` |
+| ⑦ | 도우미: 디코드 실패 | 422 `ocr_image_undecodable` |
+| ⑦ | 처리 20초(`OCR_PROCESS_TIMEOUT_SECONDS`) 초과 → **프로세스 그룹 SIGKILL** | 504 `ocr_timeout` |
+| ⑦ | Vision 오류·기타 비정상 종료·출력 계약 위반(필드·범위·줄 수 5,000) | 500 `ocr_engine_error` |
+| ⑦ | 도우미 없음·sha256 불일치·실행 실패 | 503 `ocr_unavailable` |
+
+`408 ocr_upload_timeout`·`403 ocr_forbidden_origin` 은 계약 v1 §5-3 표에 없는 식별자다(C1 지적 반영으로 추가) —
+앱 쪽은 408 을 "대기", 403 을 `CONFIG/FORBIDDEN_ORIGIN` 으로 다루면 된다.
+
+도우미 종료 코드: `0` 성공 · `10` 디코드 실패 · `11` 형식 · `12` 픽셀 상한 · `20` Vision 오류 · (`2` 인자 · `13` 입력 상한 · `21` 자체 시험 불일치 · `30` 내부).
+도우미는 `--max-seconds`(서버 상한 + 5초)로 스스로도 끝난다(서버가 비정상 종료해도 남지 않게).
+
+### 12.4 저장·로그
+
+- 처리기는 아무것도 저장하지 않는다(디스크 임시 파일 없음, Redis·Qdrant 쓰기 없음, 응답 캐시 미적용).
+- 요청당 로그 1줄(`ocr.request …`): `request_id`·`key_id`·상태·`error`·형식·크기(1MB 구간)·픽셀·`lines` 수·`timing`·종료 코드·동시 실행 수.
+  인식 글자·좌표·신뢰도·이미지·파일명·출발 주소는 남기지 않는다. 도우미 표준 오류는 버린다(DEVNULL). uvicorn 접근 로그는 끔.
+- 도우미 표준 출력은 읽는 중에 8MB 상한을 넘으면 그룹 SIGKILL + 500 `ocr_engine_error`. 처리 중 클라이언트가 끊기면 도우미 그룹을
+  종료하고 슬롯을 바로 돌려준다(로그 `status=499 error=ocr_client_disconnected`).
+- 계량(`metr:*`)은 기존 그대로 라우트 템플릿·`key_id`·상태 등급·지연만.
+
+### 12.5 상태 확인
+
+- `GET /health` — 인증 없음(앱 쪽 회로 차단 재개 확인용).
+- `GET /health/deep` — 인증 없음, **출발 주소 허용 목록 적용**(허용 밖 403 `ocr_forbidden_origin`).
+  `{"redis": bool, "ocr": {"helper_present", "helper_version", "helper_sha256_ok"}}`. Vision 은 돌리지 않는다.
+  (계약 §8 의 "`/health/deep` 에 ocr 추가"는 `:8000` 이 아니라 **OCR 진입점의** `/health/deep` 이다 — `:8000` 앱은 OCR 을 모른다.)
+- `POST /admin/ocr/self-test` — `X-Admin-Token` + 출발 주소 허용. 도우미가 메모리 안에서 합성 글자를 그려 실제 Vision 으로 읽고
+  `{ok, expected, matched, line_count, helper_version, timing_ms}` 만 돌려준다(글자 원문 없음).
+
+### 12.6 운영 반영(사용자 승인 뒤, 운영 변경 1~6)
+
+1. M4: `bash scripts/ocr-tls-cert.sh`(1회) → 출력된 SHA-256 지문과 `ocr-server.crt` 를 TheSecondBrain 앱 고정값으로 전달.
+2. 배포 스크립트(M4 쪽)·워치독이 `scripts/build-ocr-helper.sh`·`scripts/ocr-service.sh` 를 부르도록 추가 — 적용 전 원본 대조·diff·되돌리기는
+   [`docs/ocr-ops-patches.md`](ocr-ops-patches.md). OCR 실패는 `:8000` 을 롤백하지 않고 `>>> OCR OK …` / `!!! OCR …` 로 따로 남긴다.
+   `build-ocr-helper.sh` 는 새 도우미의 자체 시험이 통과한 뒤에만 `current` 링크를 바꾼다.
+3. 외부 nginx 에 `/v1/ocr/` 차단(이중 방어). 4. OCR 전용 키 발급(키 값은 사용자가 `.env` 로 옮김).
+
+**인증서 교체**(만료 825일 전): `bash scripts/ocr-tls-cert.sh --rotate`(새 키·인증서를 임시 경로에 만들어 쌍 일치·SAN·만료를 검증한 뒤에만
+구본을 날짜 붙여 보관하고 승격 — 실패하면 구본 그대로) →
+`bash scripts/ocr-service.sh restart` → 같은 시점에 앱의 고정 인증서 교체. 만료일은 `openssl x509 -in … -noout -enddate`.
+
+---
+
 ## 변경 이력
 
 | 날짜 | 변경 |
@@ -908,3 +997,4 @@ Phase 3 는 독립 롤백 가능:
 | 2026-04-27 | §10 Phase 2 Fine-tune 인프라 추가 — dataset 수신 디렉토리, POST /v1/dataset/upload, 모델 평가, LoRA 학습, Modelfile 빌드 절차 |
 | 2026-04-27 | §11 Phase 3 /v1/chat RAG 주입 — 명시·자동 두 방식, 환경변수, 토큰 한도 정책, 호출 예시 |
 | 2026-10-28 | §9.8 뉴스 수집 `POST /v1/news/fetch` 계약 추가 — task-009 `mode`(ingest·peek)·응답 `items`·KB payload 출처 메타, `source_url` 이름 이중 의미 주의 |
+| 2026-11-20 | §12 OCR 전용 엔드포인트(task-013) — 별도 TLS 포트 8300 진입점·Swift 도우미(표준 입력)·처리 순서와 상한·로그 규칙·상태 확인·인증서 교체 |

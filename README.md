@@ -46,6 +46,15 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 | GET | `/observe/usage?days=N` | 날짜 × key_id × 라우트 템플릿 × 상태 등급별 횟수·평균/최대 지연 + 키별 일 호출 수(`usage:*`). N=1~90, 기본 7, 범위 밖 422 (X-Observer-Token) |
 | GET | `/observe/summary` | 오늘·최근 7일 총 호출·등급별 수·오류율·429 수·키별 상위 5 라우트 (X-Observer-Token) |
 
+**OCR 전용 진입점** (task-013 — `python -m app.ocr_server`, **TLS :8300**. `:8000` 에는 없다. 상세 `docs/local-llm.md §12`)
+
+| Method | Path | 설명 |
+|---|---|---|
+| POST | `/v1/ocr/image` | 이미지 1장(원 바이트, `Content-Length`·`X-Request-Id` 필수) → Apple Vision 줄별 `text`·`confidence`·`box`. X-API-Key + 출발 주소 허용 목록. 모든 응답 `Cache-Control: no-store` |
+| GET | `/health` | liveness (인증 X) |
+| GET | `/health/deep` | Redis + `ocr:{helper_present, helper_version, helper_sha256_ok}` (Vision 실행 없음) |
+| POST | `/admin/ocr/self-test` | 합성 이미지로 실제 Vision 확인 (X-Admin-Token) — 일치 여부·개수만 |
+
 ---
 
 ## LLM 호출 타임아웃과 에러 응답 규약 (task-002, 2026-08-28)

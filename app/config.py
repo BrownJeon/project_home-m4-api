@@ -168,6 +168,38 @@ class Settings(BaseSettings):
     # RSS 요청 User-Agent. 환경변수 NEWS_FETCH_USER_AGENT 로 덮어쓰기, 빈 값·공백이면 기본값.
     news_fetch_user_agent: str = NEWS_FETCH_USER_AGENT_DEFAULT
 
+    # task-013: OCR 전용 진입점(app.ocr_server, 별도 TLS 포트). :8000 앱은 이 값들을 쓰지 않는다.
+    # 운영 값(포트·인증서·도우미 경로/sha256·허용 출발 주소)은 scripts/ocr-service.sh 가 환경 변수로 넘긴다.
+    # 숫자 상한은 계약 p0-3-ocr-endpoint-contract.md §4·§6 의 초기값 — M4 실측 뒤 확정한다.
+    ocr_host: str = "0.0.0.0"
+    ocr_port: int = 8300
+    ocr_tls_certfile: str = ""
+    ocr_tls_keyfile: str = ""
+    # 도우미 실행 파일 절대경로와 그 sha256(hex). 둘 중 하나라도 비었거나 다르면 OCR 은 503.
+    ocr_helper_path: str = ""
+    ocr_helper_sha256: str = ""
+    ocr_max_body_bytes: int = 20 * 1024 * 1024
+    ocr_max_long_side: int = 12_000
+    ocr_max_pixels: int = 60_000_000
+    # 도우미 처리 상한(초). 넘으면 프로세스 그룹을 SIGKILL 하고 504. X-OCR-Deadline-Ms 는 이보다 줄이기만 한다.
+    ocr_process_timeout_seconds: float = 20.0
+    # 동시 처리 슬롯과 슬롯 대기 상한. 슬롯은 본문을 읽기 전에 잡는다(C1-1).
+    ocr_max_concurrency: int = 2
+    ocr_queue_wait_seconds: float = 10.0
+    # 본문 전체 수신 시간 상한 — 느린 업로드가 슬롯·메모리를 오래 붙잡지 못하게(C1-1). 넘으면 408.
+    ocr_upload_timeout_seconds: float = 10.0
+    # 허용 출발 주소(쉼표 구분, request.client.host 와 비교 — X-Forwarded-For 는 보지 않는다).
+    # 기본은 loopback 만. 운영은 ocr-service.sh 가 Ubuntu 앱 서버 주소를 더해 넘긴다.
+    ocr_allowed_client_ips: str = "127.0.0.1,::1"
+    ocr_max_lines: int = 5000
+    # uvicorn 동시 연결·keep-alive (C1-1). 동시 처리 슬롯(2)보다 넉넉하되 작게.
+    ocr_limit_concurrency: int = 8
+    ocr_timeout_keep_alive: int = 2
+
+    @property
+    def ocr_allowed_client_ips_list(self) -> list[str]:
+        return [p.strip() for p in (self.ocr_allowed_client_ips or "").split(",") if p.strip()]
+
     @field_validator("news_fetch_user_agent")
     @classmethod
     def _news_ua_blank_to_default(cls, v: str) -> str:
