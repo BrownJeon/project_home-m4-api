@@ -251,18 +251,18 @@ time curl -s ...
 
 | 증상 | 원인 | HTTP 응답 | 복구 |
 |---|---|---|---|
-| `/health/deep` ollama_ok=false | Ollama 미기동 | 200 (deep만 ok=false) | `brew services restart ollama` |
+| `/health/deep`의 `ollama=false` | Ollama 미기동 | 200 (JSON의 ollama=false) | README 운영 메모의 system Ollama job 상태 조회·사용자 직접 sudo 재기동 |
 | 모든 추론 라우트 502 | 모델 미설치 | **502 `upstream_error`** + `upstream_status` | `ollama pull <model>` |
 | 타임아웃 (chat 600s 초과) | 프롬프트 과대 / 모델 스왑·큐잉 | **504 `upstream_timeout`** | 프롬프트 축소, `X-LLM-Read-Timeout` 상향(≤900), 작은 모델 |
-| Ollama 도달 불가 (재기동 중) | 프로세스 down | **503 `upstream_unavailable`** | `brew services restart ollama` |
+| Ollama 도달 불가 (재기동 중) | 프로세스 down | **503 `upstream_unavailable`** | README 운영 메모의 system Ollama job 상태 조회·사용자 직접 sudo 재기동 |
 | 게이트웨이 커넥션 풀 포화 | 동시 in-flight > 100 | **503 `gateway_saturated`** | 잠시 후 재시도 |
 | 메모리 부족 (응답 느림 + swap) | M4 메모리 한계 (16GB/24GB) | 정상 응답이지만 지연 ↑↑ | 다른 모델 unload (`ollama stop`) |
 | `502 LLM returned non-JSON` | system 무시 | 502 | prompt-engineer 재설계, temp 낮추기 |
-| Ollama 연결 실패 (외부망에서) | `OLLAMA_HOST` 0.0.0.0 미설정 | - | launchd 환경에 `OLLAMA_HOST=0.0.0.0:11434` 영속 |
-| `/health/deep` qdrant_ok=false | Docker Desktop 미기동 또는 컨테이너 down | 200 (deep만 ok=false), KB 라우트만 503 | `open -a Docker` → `cd ~/services/home-m4-api && docker compose up -d` |
+| Ollama 연결 실패 (LAN에서) | system job·바인드·네트워크 확인 필요 | - | system plist의 `OLLAMA_HOST=0.0.0.0:11434`와 LAN 도달성을 확인. 현재 값은 task-010에서 실제 적용됨 |
+| `/health/deep`의 `qdrant=false` | native Qdrant job·loopback 연결 확인 필요 | 200이어도 JSON의 qdrant=false, KB 요청 실패 가능 | `/bin/launchctl print system/com.miraclepenguin.qdrant`와 `127.0.0.1:6333/readyz` 확인. 등록 job만 사전 고지 뒤 사용자 직접 sudo 재기동(§9.6); Docker/Colima를 임의 기동하지 않음 |
 | KB upsert/search 502 "embedding dim mismatch" | 컬렉션 생성 후 모델 변경 | 502 | 컬렉션 삭제 후 재생성 (모델 = 영구 고정) |
 | KB 생성 실패 "embedding model returned empty vector" | 임베딩 모델 미설치 | 500 | `ollama pull nomic-embed-text` |
-| Qdrant 데이터 손실 | volume 마운트 실패 | - | `~/services/qdrant_storage` 권한·존재 확인. 백업은 디렉토리 통째 복사 |
+| Qdrant 데이터 누락·손실 의심 | native config·데이터 경로·복원 상태 확인 필요 | - | `~/services/qdrant-native/config/production.yaml`과 `data/production-20261118` 확인. 컬렉션 삭제·옛 데이터 덮어쓰기 전에 현 상태를 보존하고 §9.6.2 복원 범위를 별도 확인 |
 
 실측 사례는 본 표 + `README.md` 트러블슈팅 표에 누적.
 
@@ -295,7 +295,7 @@ time curl -s ...
 > 게이트웨이 자체에 KB(벡터 DB) 통합. 클라이언트는 자체 RAG를 구축할 필요 없이 `/v1/kb/*` 엔드포인트로 학습·검색.
 
 ### 9.1 인프라
-- **벡터 DB**: Qdrant (`docker-compose.yml`, `restart: unless-stopped` → M4 부팅 시 자동 복귀)
+- **벡터 DB**: native Qdrant 1.12.4, brownjeon 시스템 LaunchDaemon `system/com.miraclepenguin.qdrant`, loopback 6333/6334. `docker-compose.yml`은 legacy 복구 자료다. 2026-11-18 계획 재부팅 후 GUI 세션 없는 관측 구간의 실행·기능을 확인했으며 범위·한계·보존 조건은 §9.6을 따른다.
 - **임베딩 모델 default**: `bge-m3` (다국어, 1024차원, 한국어 RAG 표준)
   - 영어 전용 컬렉션은 생성 시 `model="nomic-embed-text"` 명시 (가볍고 빠름)
 - **메타데이터 저장소**: Redis (`kbcoll:<name>` 해시) — Qdrant 자체에 collection-level 메타가 약해 보강
@@ -414,83 +414,73 @@ curl -sX POST http://localhost:8000/v1/analyze/trading-signal \
 - [ ] metadata 필터로 도메인 격리가 의도대로 동작하는가
 
 ### 9.6 운영
-- **백업**: 두 가지 경로 — (1) Qdrant snapshot API 기반 일별 자동 백업(아래 §9.6.1), (2) 비상 시 `~/services/qdrant_storage/` 디렉토리 전체 복사
-- **컨테이너 재기동**: `cd ~/services/home-m4-api && docker compose restart qdrant`
-- **컬렉션 삭제 후 재생성**: 인덱스 다시 만드는 비용 큼 — 실수로 삭제하지 말 것. admin 토큰으로 보호
-- **데이터 누적**: 100만 벡터 미만이면 M4 디스크 1GB 미만. 1000만 넘기면 segment 압축·볼륨 증설 검토
 
-#### 9.6.1 자동 snapshot 백업 (cron, 2026-04-27 도입) — 🔴 **현재 M4 에 등록돼 있지 않다**
+**현재 M4(2026-11-18)**는 native v1.12.4를 `system/com.miraclepenguin.qdrant`에서 brownjeon으로 실행한다. system plist는 root:wheel 0644, soft/hard nofile 65536이고 HTTP/gRPC는 `127.0.0.1:6333/6334`다. 실행 파일은 `~/services/qdrant-native/bin/qdrant-1.12.4`, config는 같은 루트의 `config/production.yaml`, 실제 데이터는 `data/production-20261118`이다. 상시 job에는 snapshot 복원 인수가 없다.
 
-> ⚠️ **2026-08-28 실측**: M4 crontab 에는 데일리리포트(`0 8 * * *`)와 API 워치독(`* * * * *`)
-> **2개뿐이고 이 백업 잡은 없다.** `~/services/home-m4-api/logs/qdrant-backup.log` 도 존재하지 않는다.
-> 즉 아래 절차는 **설계대로 도입되지 않았거나 이후 유실됐다** — KB 벡터의 자동 백업이 실제로는
-> 돌지 않는 상태다. 재등록은 crontab 변경이라 사용자 승인 사항.
+상태는 `/bin/launchctl print system/com.miraclepenguin.qdrant`와 readyz/deep으로 확인한다. deep은 HTTP 200뿐 아니라 `ollama/redis/qdrant` 세 값이 true인지 확인한다. **등록된 job** 재기동은 KB 중단 영향을 사전 고지한 뒤 사용자가 직접 실행한다.
 
-`scripts/backup_qdrant.sh` — 매일 새벽 모든 컬렉션 snapshot 생성 + 14일 초과 자동 정리.
-
-**동작**:
-1. `GET /collections` → 컬렉션 목록
-2. `POST /collections/{name}/snapshots` → snapshot 생성 (Qdrant 가 디스크에 저장)
-3. `find ~/services/qdrant_storage/snapshots -mtime +14 -name '*.snapshot' -delete`
-4. 결과 `~/services/home-m4-api/logs/qdrant-backup.log` 누적
-
-**Snapshot 위치** (Qdrant 컨테이너 volume):
-```
-~/services/qdrant_storage/snapshots/
-├── news.macro/
-│   ├── news.macro-2026-04-27-04-00-00.snapshot
-│   └── news.macro-2026-04-26-04-00-00.snapshot
-├── news.us_market/
-│   └── ...
-└── signals.tradinginvest/
-    └── ...
-```
-
-**M4 cron 등록 (1회)**:
 ```bash
-crontab -l 2>/dev/null > /tmp/cur_cron
-echo "0 4 * * * /Users/$(whoami)/services/home-m4-api/scripts/backup_qdrant.sh" >> /tmp/cur_cron
-crontab /tmp/cur_cron
-crontab -l | grep backup_qdrant   # 확인
+/usr/bin/sudo /bin/launchctl kickstart -k system/com.miraclepenguin.qdrant
 ```
 
-(launchd 선호 시 `~/Library/LaunchAgents/com.miraclepenguin.qdrant-backup.plist` 작성 — 본 프로젝트 plist 패턴 동일. cron 비추천 환경이면 그쪽으로.)
+job이 미등록이면 설치물·config·데이터 상태부터 확인한다. Docker/Colima나 두 번째 native를 임의로 기동하지 않는다. 옛 Colima는 stopped, old container는 stopped/restart=no, old GUI는 disabled·미등록이며 원 agent는 보호 보관했다. 기존 VM·container·`~/services/qdrant_storage`·이전 보호 자료는 **최소 2026-12-02 06:43:44 KST까지 보존하며 이후에도 삭제는 별도 승인**이다. compose의 `unless-stopped`는 legacy 선언으로, 실제 retired container의 현재 restart=no와 구분한다.
 
-**환경 변수** (모두 옵션, default 사용 가능):
-| Var | Default | 의미 |
-|---|---|---|
-| `QDRANT_URL` | `http://localhost:6333` | Qdrant API |
-| `BACKUP_KEEP_DAYS` | `14` | 보관 일수 |
-| `QDRANT_SNAPSHOT_DIR` | `~/services/qdrant_storage/snapshots` | host 경로 (volume mount) |
+기동·실제 KB 검색과 독립 읽기 전용 QA는 통과했다. 2026-11-18 07:02:11 KST 계획 authrestart 1회 뒤, 07:03~07:05 관측에서 console=root·GUI501 세션 없음 상태로 세 system daemon(uid501/PPID1)과 deep 세 항목 true·기존 키 인증·실제 KB 검색·임베딩·생성을 확인했고 독립 QA도 통과했다. 로그인 부재 판단은 해당 관측 구간에 한정한다. 장기 지속성과 정전 후 FileVault 수동 해제 한계는 남는다. [재부팅 후 실검증](verification/task-010/headless-reboot-20261118.md)과 [이전 계획](plans/task-010-qdrant-native-launchdaemon.md)의 복구 경계를 확인한다.
 
-**수동 실행 / 검증**:
+#### 9.6.1 native snapshot 백업 — daily cron 등록·실제 호출 확인
+
+소스는 `scripts/backup_qdrant.sh`, 현재 M4 runtime은 **`/Users/brownjeon/services/qdrant-native/backup_qdrant.sh`**다. Bash 3.2와 Python stdlib·curl을 사용하며, collection 목록과 각 snapshot 응답을 검증한다. 한 collection이라도 생성에 실패하면 정리 삭제를 건너뛴다. 정리 범위는 검증된 **native snapshot 디렉터리 내부**로 한정한다.
+
+2026-11-18 **06:43:44~06:43:51 KST 수동 실행**은 exit0, ok=13/fail=0/purged=0이었다. 생성한 collection snapshot 13개의 합계는 1,663,616,512 bytes, 로그 권한은 0600이었다. 이 수동 이력과 아래 스케줄러 실행을 구분한다.
+
+이후 brownjeon 개인 crontab에 **매일 04:00 KST daily 항목 1개**를 등록했다. 다음은 실제 등록된 행이며 문서에 적힌 명령을 다시 중복 등록하지 않는다.
+
+```cron
+0 4 * * * /usr/bin/env PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin /bin/bash /Users/brownjeon/services/qdrant-native/backup_qdrant.sh >> /Users/brownjeon/services/qdrant-native/logs/qdrant-backup-cron.log 2>&1 # task-011-qdrant-backup-daily-v1
+```
+
+같은 명령의 임시 시각 항목을 통해 **2026-11-18 07:21~07:21:08 KST 실제 cron 호출**을 확인했다. 메인은 cron→sh→bash 계보를 직접 관측했고, 새 snapshot 13개·1,663,616,512 bytes 및 API 목록의 크기 일치, ok=13/fail=0/purged=0을 확인했다. 기존 13개는 변경 없이 보존돼 검증 직후 총 26개였다. 임시 marker는 제거해 0개, daily는 1개이며 기존 cron 3개 원문을 그대로 보존했다. 기존 runtime은 변경하지 않았고 서비스 중지·sudo는 없었다.
+
+**정규 04:00 첫 실행은 2026-11-19 04:00 KST 예정**이다. 이번 증거는 임시 시각에서 같은 명령을 실행한 스케줄러 검증이며, 아직 관측하지 않은 정규 시각 실행으로 표시하지 않는다. [task-011 실행 검증](verification/task-011/qdrant-scheduled-backup-20261118.md).
+
+| 환경 변수·산출물 | 현재 기본값·위치 |
+|---|---|
+| `QDRANT_URL` | `http://127.0.0.1:6333` |
+| `BACKUP_KEEP_DAYS` | `14` — native snapshot 정리에만 적용 |
+| `QDRANT_SNAPSHOT_DIR` | `~/services/qdrant-native/snapshots` |
+| collection snapshot | 위 디렉터리의 `<collection>/<snapshot>.snapshot` |
+| 결과 로그 | `~/services/qdrant-native/logs/qdrant-backup.log`, 0600 |
+| cron stdout/stderr | `~/services/qdrant-native/logs/qdrant-backup-cron.log`, uid501/0600으로 등록 전 준비 |
+
+아래는 brownjeon의 **수동 실행 명령**이다. 원문 collection 이름·snapshot·payload를 외부 출력하지 않고 결과 개수·실패 여부를 확인한다.
+
 ```bash
-~/services/home-m4-api/scripts/backup_qdrant.sh
-tail -20 ~/services/home-m4-api/logs/qdrant-backup.log
-ls -la ~/services/qdrant_storage/snapshots/news.macro/
+/usr/bin/env PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin \
+  /bin/bash /Users/brownjeon/services/qdrant-native/backup_qdrant.sh
 ```
 
-기대 로그:
-```
-[2026-04-27T04:00:00Z] === Qdrant snapshot backup 시작 (qdrant=http://localhost:6333, keep=14d) ===
-[2026-04-27T04:00:00Z] 컬렉션 5개 감지: signals.test news.macro news.us_market news.kr_market signals.tradinginvest
-[2026-04-27T04:00:01Z] OK signals.test → signals.test-2026-04-27-04-00-01.snapshot
-...
-[2026-04-27T04:00:05Z] === 완료: ok=5 fail=0 purged=0 ===
+등록을 되돌릴 때는 현재 crontab에서 고유 marker **`task-011-qdrant-backup-daily-v1`의 daily 행 1개만 제거**하고 다른 행을 보존한다. 이전 crontab 전체를 덮어써 복구하지 않는다. 이번 백업은 같은 M4 디스크의 native snapshot이며, offsite 복제·새 복원 실검증·실패 알림은 이번 등록 범위가 아니다.
+
+이전 보호 자료·old storage/VM/container에는 mtime 기반 정리를 적용하지 않는다. 기존 자산은 **최소 2026-12-02 06:43:44 KST까지 보존하며 이후에도 삭제는 별도 승인**이다. native snapshot의 14일 정리와 이 보존 조건은 다른 정책이다.
+
+#### 9.6.2 복원 — 현재 상태 보존과 범위 확인부터
+
+2026-11-18 07:47:59 KST, 07:21 자동 생성 snapshot 13개를 동일 native 1.12.4의 새 storage·격리 포트 16333/16334에 1회 복원해 13컬렉션·14,109 points의 전체 ID/vector/payload 논리 digest·schema·exact count와 저장 벡터 39질의의 exact top5 검색 동등성(오차 1e-5·동점 허용, 관측 tie 0)을 확인했다. 결과는 해당 13개와 39질의에 한정한다([실검증 근거·한계](verification/task-012/qdrant-backup-restore-20261118.md)).
+
+먼저 현재 collection·config·저장 데이터와 Redis 메타의 상태를 보존하고, snapshot 종류·시점·해시·복원 대상·이후 수락한 쓰기 영향을 확인한다. **collection을 먼저 삭제하는 명령을 기본 복원 절차로 사용하지 않는다.** 실행 범위·중단·되돌림을 별도로 확인한 뒤 복원한다.
+
+collection snapshot의 API 형태는 `PUT /collections/{URL-encoded-collection}/snapshots/recover`다. 현재 native 프로세스가 brownjeon으로 읽을 수 있는 실제 절대 경로를 file URI로 지정하며, `/qdrant/...` 컨테이너 경로를 사용하지 않는다. 아래는 실제 파일·대상을 확인한 뒤 사용할 **요청 본문 형식**이며 그대로 실행하는 명령이 아니다.
+
+```json
+{
+  "location": "file:///Users/brownjeon/services/qdrant-native/snapshots/<collection>/<snapshot>.snapshot",
+  "priority": "snapshot"
+}
 ```
 
-**복원** (재해 시):
-```bash
-# 컬렉션 삭제 후 snapshot 으로 복원
-SNAP=~/services/qdrant_storage/snapshots/news.macro/news.macro-2026-04-26-04-00-00.snapshot
-curl -X PUT http://localhost:6333/collections/news.macro/snapshots/recover \
-  -H "Content-Type: application/json" \
-  -d "{\"location\":\"file:///qdrant/storage/snapshots/news.macro/$(basename $SNAP)\"}"
+`priority: snapshot`은 snapshot 상태를 우선하므로 현재 데이터와 차이를 검토해야 한다. 복원 후 count/schema·검색·Redis collection 메타 정합성을 확인한다. full-storage snapshot은 이 collection API 입력과 구분하고, 별도 빈 storage/격리 포트에 `--storage-snapshot`으로 복원·검증한 뒤 전환한다. 상시 daemon에 복원 인수를 추가하거나 현재 데이터에 무조건 덮어쓰지 않는다. 디렉터리 전체 복사는 정상 종료·writer 부재가 확인된 cold 상태를 기준으로 한다.
 
-# Redis 의 컬렉션 메타(`kbcoll:news.macro`)도 별도 복원 필요 (RDB 백업에서)
-```
-
-> **주의**: snapshot 은 Qdrant 벡터·payload 만 보존. Redis(`kbcoll:*` 컬렉션 메타, `apikey:*` 키)는 RDB 파일(`/opt/homebrew/var/db/redis/dump.rdb`)이 별도 백업 대상. 두 시스템 동기화는 별도 절차 필요.
+Qdrant snapshot에는 Redis의 `kbcoll:*`·`kbindex` collection 메타와 `apikey:*` 인증키가 포함되지 않는다. Redis RDB(`/opt/homebrew/var/db/redis/dump.rdb`)는 별도 영속·백업 대상이다. 두 저장소의 원자적 snapshot/동시 복원을 보장하는 절차는 아니며 모델·차원·collection 상태를 별도로 대조한다. 운영 공개 후 새 쓰기를 받은 native에서 옛 frozen 원본으로 바로 되돌리면 그 쓰기를 잃을 수 있으므로, 최신 데이터 보존을 포함한 복구안을 확인한다.
 
 ### 9.7 신규 컬렉션 추가 절차
 

@@ -1,0 +1,11 @@
+log_level: INFO
+telemetry_disabled: true
+storage:
+  storage_path: /Users/brownjeon/services/qdrant-native/data/production-20261118
+  snapshots_path: /Users/brownjeon/services/qdrant-native/snapshots
+service:
+  host: 127.0.0.1
+  http_port: 16333
+  grpc_port: 16334
+cluster:
+  enabled: false
