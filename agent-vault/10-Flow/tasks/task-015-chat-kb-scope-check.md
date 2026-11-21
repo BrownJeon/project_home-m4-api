@@ -1,7 +1,7 @@
 ---
 task_id: task-015
 title: /v1/chat 의 kb_collections 에 키 allowed_collections 범위 검사 — analyze 와 같은 forbidden 표시
-status: doing
+status: done
 base_ref: ce7588f
 risk_level: R2
 roles_involved: [leader, developer, reviewer, tester, judge, deployer]
@@ -84,10 +84,10 @@ updated: 2026-11-21
 
 ## 완료 기준
 
-- [ ] 영향 조사 기록(위)
-- [ ] 수정 + 신규 시험 + 기존 전체 pytest 통과
-- [ ] Reviewer PASS · Tester PASS
-- [ ] 운영 반영: push → webhook `>>> OK sha=` 이번 커밋 일치 · `/health` · `/health/deep` · uvicorn 1개 · 8001 없음 · 운영 범위 검사 실측
+- [x] 영향 조사 기록(위) — 깨지는 소비처 없음
+- [x] 수정 + 신규 시험 + 기존 전체 pytest 통과(798 passed · 1 skipped)
+- [x] Reviewer PASS(-with-Minor) · Tester PASS — Codex C2 는 실패(timeout, 아래)
+- [x] 운영 반영: push → webhook `>>> OK sha=` 이번 커밋 일치 · `/health` · `/health/deep` · uvicorn 1개 · 8001 없음 · 운영 범위 검사 실측
 
 ## 작업 로그
 
@@ -130,7 +130,10 @@ updated: 2026-11-21
   - 5. 전체 허용 키 불변 (`allowed_collections` 미지정 → `["*"]`) → `kb_used` 가 `[{"collection":"news.macro","hit_count":1},{"collection":"signals.tradinginvest","hit_count":1}]` 정확 일치(`error` 키 없음). PASS.
   - 6. 로그 출력 경로 — 로깅 설정 없는 새 인터프리터(`PYTHONPATH=. python -c …`)에서 `_gather_kb_context_for_chat(collections=["x.y"], …, allowed_scopes=["news.*"], key_id="abc123abc123")` → 표준 오류 `chat.kb_forbidden key_id=abc123abc123 collection='x.y'` 한 줄, 반환 `('', [{'collection':'x.y','hit_count':0,'error':'forbidden'}])`. PASS (로컬). 미확인 범위: 운영 uvicorn 프로세스의 stderr·pm2 로그 수집 여부는 운영 호출 금지로 보지 못함 — REV-015-1 "확인 못 한 것 ①"과 같은 항목으로 남긴다. 배포 뒤 QA 가 범위 밖 호출로 확인해야 한다.
   - 참고: 새 시험·탐침 실패 0, 기존 시험과 충돌 없음. ruff 등 lint 는 이번 항목에 없어 미실행(환경에 도구 없음).
-- [10:57][claude/leader] QA-015-1 PASS 수신(6/6, 결함 0). Codex C2 는 실패(timeout_600s, 아래 「Codex 검토」) — 절차상 작업을 막지 않음. 영향 조사상 깨지는 소비처 없음 → 지시문대로 **사전 고지 뒤 push = 운영 배포**. 커밋 범위: `app/routes/chat.py`·`tests/test_chat.py`·`tests/test_kb_manage.py`·`tests/test_kb_scope.py`·`docs/local-llm.md`·이 이력서·`board.md`·`20-Log/2026-11-21.md`(다른 세션의 `.codex/agents/*`·`roadmap.md`·`.agents/skills/*` 미커밋 변경은 건드리지 않음). 함께 나가는 커밋: `ce7588f`(task-014 기록, 문서만).
+- [10:55][claude/leader] QA-015-1 PASS 수신(6/6, 결함 0). Codex C2 는 실패(timeout_600s, 아래 「Codex 검토」) — 절차상 작업을 막지 않음. 영향 조사상 깨지는 소비처 없음 → 지시문대로 **사전 고지 뒤 push = 운영 배포**. 커밋 범위: `app/routes/chat.py`·`tests/test_chat.py`·`tests/test_kb_manage.py`·`tests/test_kb_scope.py`·`docs/local-llm.md`·이 이력서·`board.md`·`20-Log/2026-11-21.md`(다른 세션의 `.codex/agents/*`·`roadmap.md`·`.agents/skills/*` 미커밋 변경은 건드리지 않음). 함께 나가는 커밋: `ce7588f`(task-014 기록, 문서만).
+- [10:56][claude/leader] **운영 반영** — push `fcebffb..8d2fbd6`(10:55:45, 함께 나간 커밋 `ce7588f` task-014 기록). webhook `>>> OK sha=8d2fbd6b8b1f… port=8000` · `>>> OCR OK … port=8300` · `END … exit=0`(01:56:04Z=10:56:04). `/health` `{"status":"ok"}` · `/health/deep` ollama·redis·qdrant true · M4 클론 `8d2fbd6` · uvicorn(8000) 1개 · 8001 리슨 0.
+  - **운영 범위 검사 실측(배포 전 기준선과 같은 요청)**: dev 키(`secondbrain.dev.*`)로 `kb_collections=["news.macro","secondbrain.dev.task015-probe"]` → **200, `news.macro` = `hit_count 0, error "forbidden"`**(배포 전 `hit_count 1`), 범위 안 `secondbrain.dev.task015-probe` = `not_found`(이전과 같음). M4 `~/ai-api-local-logs/stderr.log` 에 `chat.kb_forbidden key_id=965f589ac651 collection='news.macro'` 1줄(dev 키 식별자와 일치), 해당 줄들에 키 원문 접두사 `mk_` 0건 — REV-015-1·QA-015-1 의 "운영 stderr 출력 미확인" 해소.
+  - 배포 직후 1분간 다른 프로젝트 호출 없음(접근 로그 마지막 `/v1/chat` 2줄은 M2 실측 호출). 소비 프로젝트 실호출 2xx 지속은 아래 추가 관찰 항목으로.
 
 ## Codex 검토
 
@@ -143,3 +146,17 @@ updated: 2026-11-21
 - 검토하지 못한 범위(원문): 운영 서비스·로그·지속 부하 / 전체 pytest·FastAPI 통합 실행 / 지정 범위 밖 구현과 변경
 - 원본: /Volumes/homes/brownjeon/project/.claude/state/codex-review/runs/20261121T013923Z-task-015-C2/ (raw.txt 비어 있음, stderr.txt)
 - 재실행: 하지 않음(절차상 사용자 결정). 일일 로그를 만든 뒤라 다시 돌리면 같은 훅에 걸리지 않을 가능성이 높다(추정).
+
+## 최종 요약
+
+### [task-015] 공용 AI 게이트웨이 채팅의 KB 컬렉션 범위 검사
+
+- **상태**: 완료(운영 반영됨)
+- **무엇이 바뀌었나**: `/v1/chat` 에 `kb_collections`(또는 서버 자동 주입 기본 컬렉션)를 넘기면, 호출 키의 허용 범위 밖 컬렉션은 이제 검색하지 않는다. 응답 `kb_used` 에는 `error:"forbidden"` 으로 표시하고 채팅은 그대로 답한다(analyze 와 같은 규칙). 전에는 범위가 좁은 키도 다른 프로젝트 KB 본문을 채팅 문맥으로 받을 수 있었다(운영에서 재현함). 범위 밖 시도는 서버 stderr 에 키 해시·컬렉션 이름만 한 줄로 남긴다.
+- **배포**: `8d2fbd6` push 10:55:45 → webhook `>>> OK sha=8d2fbd6… port=8000`(10:56:04, exit=0, 롤백 없음). 방식 git push → M4 `:8000` 재기동(+OCR `:8300`). **같은 배포에 실린 다른 작업**: `ce7588f`(task-014 기록, 문서만). 이 최종 요약 커밋은 로컬에만 있다(기록만이라 push 안 함 — 다음 배포 때 함께 나간다).
+- **AI 가 검증한 것**: 영향 조사(M4 키 범위·43일 계량·소비 프로젝트 소스 — 깨지는 호출 없음) · pytest 798 passed·1 skipped(신규 8, 수정 전 코드에서 7 실패 재현) · Reviewer PASS-with-Minor(Low 3, L-1 반영) · Tester PASS 6/6(이름 변형 10건 포함) · 운영 실측: 같은 dev 키·같은 요청이 배포 전 `news.macro hit 1` → 배포 뒤 `forbidden`, 운영 stderr 경고 1줄(키 원문 없음) · `/health`·`/health/deep` 정상 · uvicorn 1개·8001 없음.
+- **AI 가 못 한 것**: Codex C2 적대적 보안 검토 — 600초 시간 초과로 공식 결과 없음(Codex 쪽 Stop 훅이 일일 로그를 요구하며 종료를 막아 반복; 원문 결과 블록은 지적 0건이었으나 래퍼가 해석하지 않아 "검토 완료"로 보지 않는다) · 배포 뒤 다른 프로젝트(StockInvest 등) 실제 호출 관측(배포 뒤 2분간 호출 없음) · thecareer·전체 허용 키로 직접 호출(다른 프로젝트 키라 쓰지 않음 — 시험으로 대신) · lint(도구 없음).
+- **👉 사용자가 확인할 것**: 없음(필수). 선택: TheCareerMng 의 AI 이력 요약 다듬기·자기소개서 맞춤 기능을 한 번 써서 정상 동작하는지(정상 기준: 이전처럼 결과가 나온다 — 자기 컬렉션 `kb.thecareer` 는 범위 안이라 바뀌는 것이 없어야 한다).
+- **👉 사용자가 결정할 것**: ① Codex C2 재실행 여부(권고: 재실행 — 오늘 일일 로그가 생겨 같은 훅에 걸리지 않을 가능성이 높다, 호출 1/4 사용) ② `/v1/market-context` 가 키 범위와 무관하게 `news.*` 요약을 주는 것을 그대로 둘지(권고: 그대로 — 공용 뉴스 요약 기능이고 원문을 주지 않는다. 막으려면 범위 밖 키에 403 또는 빈 결과).
+- **남은 일**: 위 결정 2건 · 무키 `POST /v1/kb/collections` 4xx 누적 532건 원인 조사(별건) · Codex Stop 훅이 읽기 전용 Codex 실행을 막는 도구 문제(워크스페이스 `codex-review`·Agent Vault 훅, 별건).
+- **이슈·위험**: 범위 밖 컬렉션을 넘기던 클라이언트는 오류 없이 문맥만 잃는다 — 운영 stderr 의 `chat.kb_forbidden` 줄로 찾는다(조사 시점엔 그런 호출자 없음). 계량은 2026-10-10 이후만 있어 그 전 호출 패턴은 모른다.
