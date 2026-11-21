@@ -11,6 +11,8 @@ tags:
 
 ## Doing
 
+- [[task-015-chat-kb-scope-check]] — `/v1/chat` 의 `kb_collections`·자동 augment 기본 컬렉션에 키 `allowed_collections` 범위 검사(범위 밖 forbidden, 채팅 계속). 영향 조사: 깨지는 소비처 없음
+
 
 
 

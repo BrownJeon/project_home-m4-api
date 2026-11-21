@@ -574,7 +574,7 @@ VoiceVault·news.*·analyze·chat 등 기존 사용처의 요청·응답은 바�
 | `thesecondbrain-kb-dev` | `["secondbrain.dev.*"]` | true | M2 `TheSecondBrain/.env` 의 `KB_API_KEY` |
 | `thesecondbrain-kb-prod` | `["secondbrain.prod.*"]` | true | Ubuntu `/home/brownjeon/apps/thesecondbrain/shared/.env` 의 `KB_API_KEY` |
 
-**알려진 한계**: ① 키별 라우트 범위가 없어 이 키로 `:8000` 의 chat·embed·analyze 도 부를 수 있다(OCR 키와 같음). ② `/v1/chat` 의 `kb_collections` 는 키 범위를 **검사하지 않는다**(기존 결함, task-014 범위 밖) — 미저장 컬렉션은 본문이 없어 이 경로로 새지 않는다. ③ upsert 의 `created_at` 재확인과 Qdrant 쓰기 사이, 생성 잠금(120초 만료)이 풀린 뒤의 창은 남는다 — 폭이 await 한 번이라 수용. ④ 자동 백업(task-011 Qdrant snapshot)에 벡터·메타가 포함된다(본문 없음).
+**알려진 한계**: ① 키별 라우트 범위가 없어 이 키로 `:8000` 의 chat·embed·analyze 도 부를 수 있다(OCR 키와 같음). ② ~~`/v1/chat` 의 `kb_collections` 는 키 범위를 검사하지 않는다~~ — task-015(2026-11-21)에서 검사 추가(§11.3). ③ upsert 의 `created_at` 재확인과 Qdrant 쓰기 사이, 생성 잠금(120초 만료)이 풀린 뒤의 창은 남는다 — 폭이 await 한 번이라 수용. ④ 자동 백업(task-011 Qdrant snapshot)에 벡터·메타가 포함된다(본문 없음).
 
 ---
 
@@ -900,6 +900,8 @@ ollama list | grep analyst
 
 존재하지 않는 컬렉션은 `{"collection": "...", "hit_count": 0, "error": "not_found"}` — 분석 차단 없음.
 
+**키 범위 검사(task-015, 2026-11-21)** — 명시 `kb_collections` 와 자동 augment 기본 컬렉션 모두 호출 키의 `allowed_collections` 로 검사한다(`/v1/analyze/*` 와 같은 규칙). 범위 밖 컬렉션은 **검색하지 않고** `{"collection": "...", "hit_count": 0, "error": "forbidden"}` 로 표시하며 채팅은 200 으로 계속된다(403 아님). 서버 stderr 에 `chat.kb_forbidden key_id=<해시12> collection='<이름>'` WARNING 한 줄이 남는다(키 원문·질의·본문 없음). 전체 허용(`*`) 키는 이전과 같다.
+
 ### 11.4 컨텍스트 주입 위치
 
 KB 검색 결과는 system 메시지 content 끝에 `## 참고 컨텍스트` 섹션으로 append:
@@ -1064,3 +1066,4 @@ curl --cacert ~/.config/home-m4-api-ocr-tls/ocr-server.crt \
 | 2026-10-28 | §9.8 뉴스 수집 `POST /v1/news/fetch` 계약 추가 — task-009 `mode`(ingest·peek)·응답 `items`·KB payload 출처 메타, `source_url` 이름 이중 의미 주의 |
 | 2026-11-20 | §9.9 범위 키의 컬렉션 관리·본문 미저장·필터 삭제(task-014) — `manage_collections` 키, 컬렉션·upsert `store_text`, 검색 `text` 생략, `delete-by-filter`, 접속·TLS 와 전용 키 2개 |
 | 2026-11-20 | §12 OCR 전용 엔드포인트(task-013) — 별도 TLS 포트 8300 진입점·Swift 도우미(표준 입력)·처리 순서와 상한·로그 규칙·상태 확인·인증서 교체 |
+| 2026-11-21 | §11.3 `/v1/chat` 의 `kb_collections`·자동 augment 기본 컬렉션에 키 `allowed_collections` 범위 검사(task-015) — 범위 밖은 `error:"forbidden"`, 채팅은 계속. §9.9 알려진 한계 ② 해소 |

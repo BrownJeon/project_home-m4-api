@@ -8,10 +8,14 @@ from .. import kb, ollama_client
 from ..auth import require_api_key
 from ..config import get_settings
 from ..prompts.analyst_chat import SYSTEM_PROMPT
+from ..store import collection_in_scope, key_id_of
 from .deps import llm_read_timeout
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# 범위 밖 시도 로그에 남길 컬렉션 이름 최대 길이 — 요청 값이라 길이 제한이 없다.
+_FORBIDDEN_LOG_NAME_MAX = 120
 
 
 def inject_system_prompt(messages: list[dict]) -> list[dict]:
@@ -64,20 +68,38 @@ async def _gather_kb_context_for_chat(
     query: str,
     top_k: int,
     max_chars: int,
+    *,
+    allowed_scopes: list[str] | None,
+    key_id: str = "-",
 ) -> tuple[str, list[dict]]:
     """chat 라우트 전용 KB 검색 헬퍼. analyze._gather_kb_context 와 동일 패턴.
 
     토큰 한도 체크: 각 hit 을 누적하다가 max_chars 초과 직전에 중단 (score 상위 우선).
     검색 실패는 무시·로깅 — 분석(chat) 자체를 막지 않음.
+
+    범위 검사(task-015): 호출 키의 `allowed_collections` 밖 컬렉션은 검색하지 않고
+    kb_used 에 error="forbidden" 으로 표시한다 — analyze 와 같은 규칙, chat 은 계속.
+    `allowed_scopes` 는 필수다. None·빈 목록은 전부 거부(analyze 의 `or ["*"]` 처럼
+    빠뜨렸을 때 전체 허용이 되지 않게). 키 정보는 get_api_key 가 항상 정규화된 목록을 준다.
     """
     if not collections:
         return "", []
 
+    scopes = allowed_scopes or []
     parts: list[str] = []
     used: list[dict] = []
     total_chars = 0
 
     for coll in collections:
+        if not collection_in_scope(coll, scopes):
+            used.append({"collection": coll, "hit_count": 0, "error": "forbidden"})
+            # 키 원문·질의·본문은 남기지 않는다. 이름은 요청 값이라 repr·길이 제한으로 줄 위조를 막는다.
+            logger.warning(
+                "chat.kb_forbidden key_id=%s collection=%r",
+                key_id,
+                coll[:_FORBIDDEN_LOG_NAME_MAX],
+            )
+            continue
         try:
             hits = await kb.search(coll, query, top_k=top_k)
         except LookupError:
@@ -187,7 +209,7 @@ class ChatRequest(BaseModel):
 @router.post("/v1/chat")
 async def chat(
     req: ChatRequest,
-    _key=Depends(require_api_key),
+    key_info=Depends(require_api_key),
     read_timeout: float | None = Depends(llm_read_timeout),
 ):
     messages = [m.model_dump() for m in req.messages]
@@ -199,6 +221,7 @@ async def chat(
 
     # Phase 3: KB RAG 주입
     # 우선순위: (1) 클라이언트 명시 kb_collections, (2) auto_augment + default 컬렉션
+    # 둘 다 호출 키의 allowed_collections 로 검사한다(task-015) — 범위 밖은 forbidden 표시.
     kb_used: list[dict] = []
     collections: list[str] | None = None
 
@@ -215,6 +238,8 @@ async def chat(
                 query=query,
                 top_k=req.kb_top_k,
                 max_chars=s.chat_kb_max_context_chars,
+                allowed_scopes=key_info.get("allowed_collections"),
+                key_id=key_id_of(key_info["key"]) if key_info.get("key") else "-",
             )
             messages = inject_kb_context(messages, kb_text)
 

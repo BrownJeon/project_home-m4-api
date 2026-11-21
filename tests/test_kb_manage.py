@@ -332,7 +332,9 @@ async def test_chat_and_analyze_skip_textless_hits(monkeypatch):
         return [{"id": "1", "score": 0.9, "metadata": {"note_id": "n1"}}]
 
     monkeypatch.setattr(kb_module, "search", _search)
-    text, used = await _gather_kb_context_for_chat(collections=[COLL], query="q", top_k=3, max_chars=1000)
+    text, used = await _gather_kb_context_for_chat(
+        collections=[COLL], query="q", top_k=3, max_chars=1000, allowed_scopes=["*"],
+    )
     assert text == "" and used == [{"collection": COLL, "hit_count": 0}]
     text, used = await _gather_kb_context([COLL], "q", top_k=3, allowed_scopes=["*"])
     assert text == "" and used == [{"collection": COLL, "hit_count": 0}]

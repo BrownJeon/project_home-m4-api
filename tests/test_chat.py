@@ -380,6 +380,7 @@ async def test_gather_kb_context_truncates_at_max_chars():
         query="테스트",
         top_k=3,
         max_chars=100,
+        allowed_scopes=["*"],
     )
     assert text == ""
     assert used == []
@@ -413,6 +414,7 @@ async def test_gather_kb_context_max_chars_limits_output(monkeypatch):
         query="테스트",
         top_k=3,
         max_chars=50,  # 50자 한도 — long_text(200자) 는 첫 hit 으로 들어가지만 이후 중단
+        allowed_scopes=["*"],
     )
     # long_text 가 들어가면 max_chars(50) 초과이지만 첫 hit 은 일단 포함
     # (total_chars=0 에서 시작하면 조건에 따라 첫 hit 포함 여부 확인)
