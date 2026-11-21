@@ -8,6 +8,10 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/hook-dedupe.sh"
 hook_dedupe
 
+# 읽기 전용 실행은 기록할 수 없어 막으면 같은 답을 되풀이하다 시간 상한에 걸린다(home-m4-api task-015 C2, 2026-11-21).
+# 공용 Codex 검토 래퍼(.claude/tools/codex-review/codex-review.sh)가 AGENT_VAULT_LOG_GATE=off 를 넘긴다. 일반 세션에서는 쓰지 않는다.
+if [ "${AGENT_VAULT_LOG_GATE:-}" = off ]; then exit 0; fi
+
 project_dir="${CODEX_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 vault="$project_dir/agent-vault"
 
