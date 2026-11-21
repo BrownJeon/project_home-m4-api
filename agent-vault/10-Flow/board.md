@@ -20,7 +20,7 @@ tags:
 
 ## Done
 
-- [[task-015-chat-kb-scope-check]] — `/v1/chat` 의 `kb_collections`·자동 augment 기본 컬렉션에 키 범위 검사(범위 밖 forbidden, 채팅 계속). 영향 조사상 깨지는 소비처 없음, 운영 반영 `8d2fbd6`·운영 실측 forbidden 확인. Codex C2 시간 초과(재실행은 사용자 결정)
+- [[task-015-chat-kb-scope-check]] — `/v1/chat` 의 `kb_collections`·자동 augment 기본 컬렉션에 키 범위 검사(범위 밖 forbidden, 채팅 계속). 영향 조사상 깨지는 소비처 없음, 운영 반영 `8d2fbd6`·운영 실측 forbidden 확인. Codex C2 2차 지적 0건
 
 - [[task-014-kb-scoped-manage-store-text]] — TheSecondBrain 의미 검색용 KB 변경: 관리 키의 접두사 컬렉션 생성·삭제·본문 미저장 upsert·메타 필터 삭제·검색 캐시 세대 + 전용 키 2개(dev·prod) 운영 반영(cb769c4·fcebffb)
 
