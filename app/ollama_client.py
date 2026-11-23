@@ -138,17 +138,20 @@ async def chat(
     model: str | None = None,
     options: dict[str, Any] | None = None,
     read_timeout: float | None = None,
+    *,
+    think: bool | None = None,
 ) -> dict[str, Any]:
     s = get_settings()
+    payload: dict[str, Any] = {
+        "model": model or s.ollama_default_chat_model,
+        "messages": messages,
+        "stream": False,
+        "options": options or {},
+    }
+    if think is not None:
+        payload["think"] = think
     r = await _get_client().post(
-        "/api/chat",
-        json={
-            "model": model or s.ollama_default_chat_model,
-            "messages": messages,
-            "stream": False,
-            "options": options or {},
-        },
-        timeout=_timeout(_llm_read_timeout(read_timeout)),
+        "/api/chat", json=payload, timeout=_timeout(_llm_read_timeout(read_timeout)),
     )
     r.raise_for_status()
     return r.json()

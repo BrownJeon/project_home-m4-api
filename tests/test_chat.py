@@ -553,3 +553,30 @@ def test_chat_sanitize_disabled_when_env_off(client, issued_key, monkeypatch):
     body = r.json()
     # OFF 이므로 원본 보존
     assert body["message"]["content"] == '{"a":1}\n\nNote: foo'
+
+
+@pytest.mark.parametrize("think", [False, True])
+def test_chat_explicit_thinking_mode_forwards_and_reports_without_trace(client, issued_key, think):
+    captured = {}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        message = {"role": "assistant", "content": "답변"}
+        if think:
+            message["thinking"] = "private reasoning"
+        return httpx.Response(200, json={
+            "model": "gemma4:12b", "message": message, "done": True, "done_reason": "stop",
+        })
+
+    with respx.mock(base_url="http://localhost:11434") as mock:
+        mock.post("/api/chat").mock(side_effect=respond)
+        result = client.post("/v1/chat", headers={"X-API-Key": issued_key["key"]}, json={
+            "model": "gemma4:12b", "think": think,
+            "messages": [{"role": "system", "content": "챗봇 전용 지침"}, {"role": "user", "content": "질문"}],
+        })
+
+    assert result.status_code == 200
+    assert captured["think"] is think
+    assert captured["messages"][0] == {"role": "system", "content": "챗봇 전용 지침"}
+    assert result.json()["thinking_mode"] == {"requested": think, "observed": think, "done_reason": "stop"}
+    assert "thinking" not in result.json()["message"]

@@ -2,7 +2,7 @@ import logging
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from .. import kb, ollama_client
 from ..auth import require_api_key
@@ -201,6 +201,7 @@ class ChatRequest(BaseModel):
     model: str | None = None
     messages: list[ChatMessage] = Field(min_length=1)
     options: dict[str, Any] | None = None
+    think: StrictBool | None = None
     # Phase 3: RAG 주입 옵션 — 후방 호환, 기존 클라이언트가 안 보내도 무영향
     kb_collections: list[str] | None = Field(default=None, max_length=5)
     kb_top_k: int = Field(default=3, ge=1, le=20)
@@ -243,14 +244,25 @@ async def chat(
             )
             messages = inject_kb_context(messages, kb_text)
 
+    thinking_options = {"think": req.think} if req.think is not None else {}
     res = await ollama_client.chat(
         messages=messages,
         model=req.model,
         options=req.options,
         read_timeout=read_timeout,
+        **thinking_options,
     )
 
     message = res.get("message", {})
+    mode_receipt = {}
+    if req.think is not None:
+        message = dict(message)
+        raw_thinking = message.pop("thinking", "")
+        mode_receipt["thinking_mode"] = {
+            "requested": req.think,
+            "observed": isinstance(raw_thinking, str) and bool(raw_thinking.strip()),
+            "done_reason": res.get("done_reason") if res.get("done") is True else None,
+        }
     if s.chat_sanitize_json_tail:
         original = message.get("content", "")
         sanitized, changed = _sanitize_json_tail(original)
@@ -270,6 +282,7 @@ async def chat(
         "eval_count": res.get("eval_count"),
         "total_duration_ms": (res.get("total_duration") or 0) // 1_000_000,
         "kb_used": kb_used,
+        **mode_receipt,
     }
 
 
