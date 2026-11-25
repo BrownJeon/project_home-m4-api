@@ -48,6 +48,8 @@ FastAPI :8000  ── 인증 / 분당·일별 rate limit / 호출 로깅
 
 **OCR 전용 진입점** (task-013 — `python -m app.ocr_server`, **TLS :8300**. `:8000` 에는 없다. 상세 `docs/local-llm.md §12`)
 
+프로젝트별 키 발급, 인증서 배치, 서버 호출 예제와 연결 검증은 [M4 OCR API 공통 연동 가이드](docs/ocr-integration-guide.md)를 참고한다.
+
 | Method | Path | 설명 |
 |---|---|---|
 | POST | `/v1/ocr/image` | 이미지 1장(원 바이트, `Content-Length`·`X-Request-Id` 필수) → Apple Vision 줄별 `text`·`confidence`·`box`. X-API-Key + 출발 주소 허용 목록. 모든 응답 `Cache-Control: no-store` |
